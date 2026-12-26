@@ -18,6 +18,8 @@ class McpProtocol(
     private val moduleVersion: String,
     /** Hears of every call: token, tool, result code and milliseconds; never of what was sent or returned. */
     private val onCall: (Token, String, String, Long) -> Unit = { _, _, _, _ -> },
+    /** Why a token may do nothing at the moment; null when it may. */
+    private val refusal: (Token) -> String? = { null },
     private val onProblem: (Throwable) -> Unit,
 ) {
     private class Failure(val code: Int, message: String, val status: Int, val data: JSONObject? = null) : Exception(message)
@@ -85,7 +87,10 @@ class McpProtocol(
         }
     }
 
-    private fun tools(token: Token) = providers.flatMap { it.tools(token) }.sortedBy { it.name }
+    private fun tools(token: Token): List<McpTool> {
+        refusal(token)?.let { throw Failure(INVALID_REQUEST, it, 200) }
+        return providers.flatMap { it.tools(token) }.sortedBy { it.name }
+    }
 
     private fun list(token: Token, params: JSONObject): JSONObject {
         if (params.has("cursor")) throw Failure(INVALID_PARAMS, "There are no further pages", 200)

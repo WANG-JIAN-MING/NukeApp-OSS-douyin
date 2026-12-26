@@ -112,7 +112,7 @@ export interface TokenSpec {
   /** Milliseconds since the epoch; null means never. */
   expiresAt: number | null;
 }
-export interface Token extends TokenSpec { id: string; allow: string[]; deny: string[]; callsPerMinute: number; createdAt: number; valid: boolean }
+export interface Token extends TokenSpec { id: string; allow: string[]; deny: string[]; callsPerMinute: number; createdAt: number; valid: boolean; otherAccount: boolean }
 export interface McpSettings { enabled: boolean; port: number; lan: boolean }
 export interface McpState extends McpSettings {
   running: boolean;

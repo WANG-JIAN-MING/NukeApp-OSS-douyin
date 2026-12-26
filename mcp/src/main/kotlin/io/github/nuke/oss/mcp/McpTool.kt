@@ -12,7 +12,7 @@ import org.json.JSONObject
 class ToolResult(val value: JSONObject, val isError: Boolean) {
     companion object {
         fun error(e: CapError) = ToolResult(
-            JSONObject().put("code", e.code.name).put("message", e.message).put("retryable", e.retryable).put(
+            JSONObject().put("code", e.code.name).put("message", e.message).put("retryable", e.retryable).put("hostCode", e.hostCode).put(
                 "lockReasons",
                 JSONArray(e.lockReasons.map { JSONObject().put("kind", it.kind.name).put("subjectId", it.subjectId).put("detail", it.detail ?: JSONObject.NULL) }),
             ),
@@ -81,7 +81,7 @@ class EventTools(private val ring: EventRing, private val schemas: Map<String, J
         } else {
             schemas.keys
         }
-        val page = ring.poll(cursor, limit.toInt()) { it.type in types && policy.maySee(token.spec, schemas.getValue(it.type), it.payload) }
+        val page = ring.poll(cursor, limit.toInt()) { it.account == token.account && it.type in types && policy.maySee(token.spec, schemas.getValue(it.type), it.payload) }
         val events = JSONArray(page.events.map { JSONObject().put("type", it.type).put("time", it.time).put("payload", it.payload) })
         return ToolResult(JSONObject().put("events", events).put("cursor", page.cursor).put("missed", page.missed), false)
     }

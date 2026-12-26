@@ -47,11 +47,15 @@ internal class HttpRequestReader(private val socket: Socket, headTimeoutMs: Int,
         return HttpHead(method, path, headers)
     }
 
-    fun body(head: HttpHead): String {
+    /** The size of the body that comes next. */
+    fun length(head: HttpHead): Int {
         if ("transfer-encoding" in head.headers) throw HttpError(501, "Send a Content-Length instead of a Transfer-Encoding")
         val text = head.headers["content-length"] ?: throw HttpError(411, "Content-Length is missing")
         if (text.isEmpty() || !text.all { it in '0'..'9' }) throw HttpError(400, "Malformed Content-Length")
-        val length = text.toLongOrNull()?.takeIf { it <= MAX_BODY }?.toInt() ?: throw HttpError(413, "The body may have at most $MAX_BODY bytes")
+        return text.toLongOrNull()?.takeIf { it <= MAX_BODY }?.toInt() ?: throw HttpError(413, "The body may have at most $MAX_BODY bytes")
+    }
+
+    fun body(head: HttpHead, length: Int): String {
         if (head.headers["expect"].equals("100-continue", ignoreCase = true)) {
             socket.getOutputStream().apply {
                 write("HTTP/1.1 100 Continue\r\n\r\n".toByteArray())
@@ -86,12 +90,12 @@ internal class HttpRequestReader(private val socket: Socket, headTimeoutMs: Int,
 
     private fun timeout() = HttpError(408, "The request took too long")
 
-    private companion object {
-        const val MAX_HEAD = 16 * 1024
-        const val MAX_HEADERS = 100
+    companion object {
+        private const val MAX_HEAD = 16 * 1024
+        private const val MAX_HEADERS = 100
         const val MAX_BODY = 8 * 1024 * 1024
-        val REQUEST_LINE = Regex("([A-Z]{1,16}) (/[^ ]*) HTTP/1\\.[01]")
-        val HEADER = Regex("([!#$%&'*+.^_`|~0-9A-Za-z-]+):(.*)")
-        val LISTS = setOf("accept", "accept-encoding", "accept-language", "cache-control", "via", "x-forwarded-for")
+        private val REQUEST_LINE = Regex("([A-Z]{1,16}) (/[^ ]*) HTTP/1\\.[01]")
+        private val HEADER = Regex("([!#$%&'*+.^_`|~0-9A-Za-z-]+):(.*)")
+        private val LISTS = setOf("accept", "accept-encoding", "accept-language", "cache-control", "via", "x-forwarded-for")
     }
 }

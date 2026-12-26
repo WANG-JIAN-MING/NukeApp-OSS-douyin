@@ -9,7 +9,7 @@ import org.junit.Test
 class EventRingTest {
     private var now = 0L
     private val ring = EventRing(3, 1_000) { now }
-    private fun add(n: Int, type: String = "a.x") = ring.add(type, JSONObject().put("n", n))
+    private fun add(n: Int, type: String = "a.x") = ring.add(type, JSONObject().put("n", n), "5")
     private fun EventRing.Page.numbers() = events.map { it.payload.getInt("n") }
     private fun poll(cursor: String? = null, limit: Int = 100, accept: (EventRing.Event) -> Boolean = { true }) = ring.poll(cursor, limit, accept)
 
@@ -80,7 +80,7 @@ class EventRingTest {
     }
 
     @Test fun pagesStaySmall() {
-        for (i in 1..3) ring.add("a.x", JSONObject().put("n", i).put("t", "x".repeat(300_000)))
+        for (i in 1..3) ring.add("a.x", JSONObject().put("n", i).put("t", "x".repeat(300_000)), "5")
         val page = poll()
         assertEquals(listOf(1), page.numbers())
         assertEquals(listOf(2), poll(page.cursor).numbers())

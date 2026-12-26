@@ -30,7 +30,7 @@ class ToolsTest {
             override fun cancel() = Unit
         }
     }
-    private val token = Token("t", TokenSpec("a"), 0)
+    private val token = Token("t", TokenSpec("a"), 0, "5")
     private val tools = CapabilityTools(client) { if (it == "message.send") "Send" else null }.tools(token)
 
     @Test fun capabilitiesBecomeTools() {
@@ -59,16 +59,18 @@ class ToolsTest {
         assertTrue(r.isError)
         assertEquals(setOf("code", "message", "retryable", "lockReasons"), r.value.keySet())
         assertEquals("nt.X", r.value.getJSONArray("lockReasons").getJSONObject(0).getString("subjectId"))
+        result = CapResult.Err(CapError(ErrorCode.HOST_REJECTED, "no", hostCode = 12))
+        assertEquals("Douyin's own code tells more than its text", 12, tools[0].call(JSONObject()).value.getInt("hostCode"))
     }
 
     private val ring = EventRing(10, 1_000) { 0 }
     private var spec: TokenSpec? = TokenSpec("a", messageEvents = true)
     private val schemas = mapOf("message.received" to JSONObject("""{"properties":{"e":{"x-message-content":true}}}"""), "a.plain" to JSONObject("{}"))
-    private fun poll(input: String): ToolResult = EventTools(ring, schemas, McpPolicy({ spec }, { false })).tools(Token("t", spec!!, 0)).single().call(JSONObject(input))
+    private fun poll(input: String): ToolResult = EventTools(ring, schemas, McpPolicy({ spec }, { false })).tools(Token("t", spec!!, 0, "5")).single().call(JSONObject(input))
 
     @Test fun eventsArePolled() {
-        ring.add("message.received", JSONObject().put("e", "hi"))
-        ring.add("a.plain", JSONObject())
+        ring.add("message.received", JSONObject().put("e", "hi"), "5")
+        ring.add("a.plain", JSONObject(), "5")
         val r = poll("{}").value
         assertEquals(setOf("events", "cursor", "missed"), r.keySet())
         val first = r.getJSONArray("events").getJSONObject(0)
@@ -81,6 +83,14 @@ class ToolsTest {
         assertEquals("messages need a switch", "a.plain", poll("{}").value.getJSONArray("events").getJSONObject(0).getString("type"))
     }
 
+    @Test fun eventsBelongToAnAccount() {
+        ring.add("a.plain", JSONObject().put("n", 1), "6")
+        ring.add("a.plain", JSONObject().put("n", 2), "5")
+        ring.add("a.plain", JSONObject().put("n", 3), null)
+        val events = poll("{}").value.getJSONArray("events")
+        assertEquals("[2]", (0 until events.length()).map { events.getJSONObject(it).getJSONObject("payload").getInt("n") }.toString())
+    }
+
     @Test fun wrongPollsAreExplained() {
         for (input in listOf("""{"limit":0}""", """{"limit":101}""", """{"limit":"1"}""", """{"types":"a.plain"}""", """{"types":["nope"]}""", """{"cursor":1}""", """{"x":1}""")) {
             val r = poll(input)
@@ -91,6 +101,6 @@ class ToolsTest {
 
     @Test fun withoutReadThereAreNoEvents() {
         spec = TokenSpec("a", setOf(Scope.WRITE))
-        assertEquals(emptyList<McpTool>(), EventTools(ring, schemas, McpPolicy({ spec }, { false })).tools(Token("t", spec!!, 0)))
+        assertEquals(emptyList<McpTool>(), EventTools(ring, schemas, McpPolicy({ spec }, { false })).tools(Token("t", spec!!, 0, "5")))
     }
 }

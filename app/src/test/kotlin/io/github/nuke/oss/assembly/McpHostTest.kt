@@ -1,6 +1,7 @@
 package io.github.nuke.oss.assembly
 
 import io.github.nuke.oss.capability.Audience
+import io.github.nuke.oss.capability.Risk
 import io.github.nuke.oss.mcp.McpPolicy
 import io.github.nuke.oss.mcp.McpStore
 import io.github.nuke.oss.mcp.Scope
@@ -23,6 +24,7 @@ import org.junit.Test
 
 class McpHostTest {
     private var file: String? = null
+    private var uid: String? = "5"
     private val store = McpStore({ file }, { file = it }, { 0 })
     private val free = ServerSocket(0).use { it.localPort }
     private val capabilities = CapabilityHost(
@@ -32,7 +34,7 @@ class McpHostTest {
     )
     private val hosts = mutableListOf<McpHost>()
     private fun host(safeMode: Boolean = false, store: McpStore = this.store) =
-        McpHost(store, capabilities, safeMode, "1", { null }, { emptyList() }).also { hosts += it }
+        McpHost(store, capabilities, safeMode, "1", { null }, { uid }, { emptyList() }).also { hosts += it }
 
     @After fun stop() = hosts.forEach { it.stop() }
 
@@ -112,6 +114,22 @@ class McpHostTest {
         }
     }
 
+    @Test fun aTokenBelongsToAnAccount() {
+        val host = host()
+        val made = call(host, "module.mcp.tokens.create", JSONObject("""{"name":"pc"}"""))
+        val id = made["id"] as String
+        fun may() = McpHost.policy(store) { uid }.mayCall(id, "account.get", Audience.PUBLIC, Risk.READ, "{}", "{}")
+        fun other() = JSONObject(call(host, "module.mcp.get")).getJSONArray("tokens").getJSONObject(0).getBoolean("otherAccount")
+        assertEquals(true to false, may() to other())
+        uid = "6"
+        assertEquals(false to true, may() to other())
+        uid = null
+        assertEquals("nobody is logged in", false to false, may() to other())
+        assertEquals("NOT_READY", assertThrows(BridgeError::class.java) { call(host, "module.mcp.tokens.create", JSONObject("""{"name":"pc"}""")) }.code)
+        uid = "5"
+        assertTrue(may())
+    }
+
     @Test fun aDamagedFileCanBeReset() {
         file = "{"
         val host = host(store = McpStore({ file }, { file = it }, { 0 }))
@@ -131,13 +149,15 @@ class McpHostTest {
             "module.mcp.z" to Endpoint(true, Audience.UI_ONLY, "Z.", "{}") { emptyMap() },
         )
         val tools = ModuleTools(endpoints)
-        assertEquals(0, tools.tools(Token("t", TokenSpec("a", Scope.entries.toSet() - Scope.ADMIN), 0)).size)
-        val admin = tools.tools(Token("t", TokenSpec("a", setOf(Scope.ADMIN), deny = setOf("module.y.set")), 0))
+        assertEquals(0, tools.tools(Token("t", TokenSpec("a", Scope.entries.toSet() - Scope.ADMIN), 0, "5")).size)
+        val admin = tools.tools(Token("t", TokenSpec("a", setOf(Scope.ADMIN), deny = setOf("module.y.set")), 0, "5"))
         assertEquals("a refusal counts here too", listOf("module_x_get"), admin.map { it.name })
-        val all = tools.tools(Token("t", TokenSpec("a", setOf(Scope.ADMIN)), 0))
+        val all = tools.tools(Token("t", TokenSpec("a", setOf(Scope.ADMIN)), 0, "5"))
         assertEquals(listOf(true, false), all.map { it.readOnly })
         assertEquals("{\"x\":1}", all[0].call(JSONObject()).value.toString())
         val failed = all[1].call(JSONObject())
         assertEquals(true to "INVALID_ARGUMENT", failed.isError to failed.value.getString("code"))
     }
 }
+
+private fun McpStore.create(spec: TokenSpec) = create(spec, "5")

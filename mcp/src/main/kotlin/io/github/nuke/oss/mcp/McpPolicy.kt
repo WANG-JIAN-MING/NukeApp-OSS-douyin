@@ -27,8 +27,8 @@ class McpPolicy(private val valid: (tokenId: String) -> TokenSpec?, private val 
         if (!allowed) return false
         val output = JSONObject(outputSchema)
         if (!spec.messageEvents && isMarked(output, MESSAGE_MARK)) return false
-        // What names no conversation could reach any: a raw packet can go anywhere, a list has other conversations in it.
-        return spec.peers == null || isMarked(JSONObject(inputSchema), PEER_MARK) || risk != Risk.DESTRUCTIVE && !isMarked(output, PEER_MARK)
+        // What names no conversation could reach any: marking all as read, a raw packet, a list with other conversations in it.
+        return spec.peers == null || isMarked(JSONObject(inputSchema), PEER_MARK) || risk == Risk.READ && !isMarked(output, PEER_MARK)
     }
 
     /** Whether every conversation in [input], which matches [schema], is within the token's reach. */

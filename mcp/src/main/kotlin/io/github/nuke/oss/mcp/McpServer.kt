@@ -29,6 +29,9 @@ class McpServer(
         @Volatile var stopped = false
         val tools = Semaphore(TOOLS, true)
 
+        /** Bytes that large bodies may take at once: decoding one needs several times its size of Douyin's memory. */
+        val room = Semaphore(HttpRequestReader.MAX_BODY, true)
+
         // Both guarded by this object. Strangers have not shown a token; the oldest is first.
         val strangers = LinkedHashSet<Socket>()
         val clients = HashSet<Socket>()
@@ -128,6 +131,8 @@ class McpServer(
                         // The client went away, or somebody else took its place.
                     } catch (e: RuntimeException) {
                         if (!now.stopped) Log.e("mcp_connection_failed error=${e.javaClass.name}")
+                    } catch (_: OutOfMemoryError) {
+                        Log.e("mcp_out_of_memory")
                     } catch (_: InterruptedException) {
                         // The server stops.
                     } finally {
@@ -148,16 +153,27 @@ class McpServer(
             val head = reader.head()
             val token = admit(head)
             if (!now.admit(connection)) throw busy()
-            val text = reader.body(head)
-            if (!now.tools.tryAcquire(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)) throw busy()
+            val length = reader.length(head)
+            val share = if (length > SMALL) length else 0
+            if (!now.room.tryAcquire(share, readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)) throw busy()
             val answer = try {
-                protocol.handle(token, head.headers, text)
+                val text = reader.body(head, length)
+                if (!now.tools.tryAcquire(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)) throw busy()
+                try {
+                    protocol.handle(token, head.headers, text)
+                } finally {
+                    now.tools.release()
+                }
             } finally {
-                now.tools.release()
+                now.room.release(share)
             }
             Triple(answer.status, null, answer.body)
         } catch (e: HttpError) {
             Triple(e.status, e.header, null)
+        } catch (_: OutOfMemoryError) {
+            // What it was for is garbage by now; Douyin must not end with it.
+            Log.e("mcp_out_of_memory")
+            busy().let { Triple(it.status, it.header, null) }
         }
         val bytes = body?.toByteArray() ?: ByteArray(0)
         val head = buildString {
@@ -219,6 +235,9 @@ class McpServer(
         /** Tools that run at once. */
         const val TOOLS = 4
         const val CONNECTIONS = 32
+
+        /** A body of so many bytes needs no share of the room. */
+        const val SMALL = 64 * 1024
         const val CLIENTS = 16
 
         fun closeQuietly(connection: Socket) = try {

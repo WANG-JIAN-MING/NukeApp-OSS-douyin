@@ -66,6 +66,7 @@ class McpStoreTest {
         store.configure(McpSettings(true, 9000, true, setOf("x.y")))
         val again = open()
         assertEquals(made.token, again.authenticate(made.secret))
+        assertEquals("5", again.tokens().single().account)
         assertEquals(spec, again.tokens().single().spec)
         assertEquals(McpSettings(true, 9000, true, setOf("x.y")), again.settings)
         val changed = again.update(made.token.id, spec.copy(name = "b", peers = emptySet()))
@@ -104,3 +105,5 @@ class McpStoreTest {
         }
     }
 }
+
+private fun McpStore.create(spec: TokenSpec) = create(spec, "5")

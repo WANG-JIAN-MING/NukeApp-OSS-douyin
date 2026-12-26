@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class McpProtocolTest {
-    private val token = Token("t", TokenSpec("a"), 0)
+    private val token = Token("t", TokenSpec("a"), 0, "5")
     private var answer: (JSONObject) -> ToolResult = { ToolResult(JSONObject().put("echo", it), false) }
     private fun tool(name: String) = McpTool(name, "Title", "Does $name.", JSONObject("""{"type":"object"}"""), JSONObject("""{"type":"object"}"""), true, false) { answer(it) }
     private val protocol = McpProtocol(listOf(ToolProvider { listOf(tool("b_two")) }, ToolProvider { listOf(tool("a_one")) }), "1.0", { t, name, code, ms -> log += "${t.id} $name $code ${ms >= 0}" }) { problems += it }
@@ -49,6 +49,16 @@ class McpProtocolTest {
         val none = raw("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""")
         assertEquals(400 to -32022, failed(none))
         assertEquals(200 to -32601, failed(old("resources/list")))
+    }
+
+    @Test fun aTokenThatIsRefusedHearsWhy() {
+        val refusing = McpProtocol(listOf(ToolProvider { listOf(tool("a_one")) }), "1.0", refusal = { "of ${it.account}" }) {}
+        fun ask(method: String, params: String) = refusing.handle(token, mapOf("mcp-protocol-version" to "2025-11-25"), """{"jsonrpc":"2.0","id":1,"method":"$method","params":$params}""")
+        for (r in listOf(ask("tools/list", "{}"), ask("tools/call", """{"name":"a_one"}"""))) {
+            assertEquals(200 to -32600, failed(r))
+            assertEquals("of 5", r.json.getJSONObject("error").getString("message"))
+        }
+        assertEquals("a connection may stay", 0, ask("ping", "{}").result.length())
     }
 
     @Test fun toolsAreListedInOrder() {

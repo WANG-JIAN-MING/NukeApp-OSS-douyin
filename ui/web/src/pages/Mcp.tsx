@@ -50,8 +50,8 @@ function Server({ m }: { m: McpState }) {
       <Group title={t("web_mcp_tokens")} lines={64}>
         {m.tokens.map((k) => (
           <NavRow
-            key={k.id} title={k.name} subtitle={summary(k, t)} icon={<Badge icon="key" tone={k.valid ? "accent" : "danger"} />}
-            more={!k.valid && <Pill tone="danger">{t("web_mcp_expired")}</Pill>} onClick={() => show({ token: k })}
+            key={k.id} title={k.name} subtitle={summary(k, t)} icon={<Badge icon="key" tone={k.valid && !k.otherAccount ? "accent" : "danger"} />}
+            more={(!k.valid || k.otherAccount) && <Pill tone="danger">{t(k.valid ? "web_mcp_other_account" : "web_mcp_expired")}</Pill>} onClick={() => show({ token: k })}
           />
         ))}
         <NavRow title={t("web_mcp_create")} subtitle={m.tokens.length === 0 && t("web_mcp_no_tokens")} icon={<Badge icon="plus" />} disabled={off} onClick={() => show("create")} />

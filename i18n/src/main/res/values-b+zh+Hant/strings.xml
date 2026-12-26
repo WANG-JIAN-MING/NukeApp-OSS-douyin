@@ -301,5 +301,6 @@
     <string name="web_peers_unknown">不在目前帳號的清單裡</string>
     <string name="web_peers_limit">最多選擇%1$d個</string>
     <string name="web_peers_more">還有%1$d個沒有列出，請用搜尋縮小範圍</string>
+    <string name="web_mcp_other_account">其他帳號</string>
     <string name="notice_chapter_ad">已略過廣告章節%1$s ~ %2$s</string>
 </resources>

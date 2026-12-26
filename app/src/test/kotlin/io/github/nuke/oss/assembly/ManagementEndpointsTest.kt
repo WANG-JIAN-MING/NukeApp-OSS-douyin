@@ -122,7 +122,7 @@ class ManagementEndpointsTest {
     }
 
     private val mcpStore = McpStore({ null }, {}, { 0 })
-    private val mcp by lazy { McpHost(mcpStore, capabilities, false, "1", { null }, { emptyList() }) }
+    private val mcp by lazy { McpHost(mcpStore, capabilities, false, "1", { null }, { "5" }, { emptyList() }) }
 
     @Test fun clearingTheDataRevokesTokens() {
         val made = mcpStore.create(TokenSpec("a"))
@@ -410,3 +410,5 @@ class ManagementEndpointsTest {
         assertEquals(25, effects.size)
     }
 }
+
+private fun McpStore.create(spec: TokenSpec) = create(spec, "5")

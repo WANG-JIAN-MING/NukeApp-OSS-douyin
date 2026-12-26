@@ -32,6 +32,8 @@ internal class McpHost(
     private val safeMode: Boolean,
     moduleVersion: String,
     title: (capabilityId: String) -> String?,
+    /** The uid of the account that capabilities act for now. */
+    private val account: () -> String?,
     /** The module's own tools. */
     private val moduleTools: ToolProvider,
 ) {
@@ -41,11 +43,12 @@ internal class McpHost(
         McpProtocol(
             listOf(
                 CapabilityTools(capabilities.dynamic, title),
-                EventTools(ring, capabilities.events.associate { it.id to JSONObject(it.schema) }, policy(store)),
+                EventTools(ring, capabilities.events.associate { it.id to JSONObject(it.schema) }, policy(store, account)),
                 moduleTools,
             ),
             moduleVersion,
             { token, tool, code, ms -> Log.i("mcp_call token=${token.id} tool=$tool code=$code ms=$ms") },
+            { token -> OTHER_ACCOUNT.takeIf { token.account != account() } },
         ) { Log.e("mcp_tool_failed error=${it.javaClass.name}") },
     )
     private var subscriptions = emptyList<EventSubscription>()
@@ -56,7 +59,8 @@ internal class McpHost(
         "module.mcp.get" to endpoint(false) { describe() },
         "module.mcp.set" to endpoint(true, ::configure),
         "module.mcp.tokens.create" to endpoint(true) { input ->
-            val made = store.create(spec(input, TokenSpec(input.required("name"))))
+            val spec = spec(input, TokenSpec(input.required("name")))
+            val made = store.create(spec, account() ?: throw BridgeError("NOT_READY", "Log in to Douyin first; a token belongs to one account"))
             mapOf("id" to made.token.id, "secret" to made.secret)
         },
         "module.mcp.tokens.update" to endpoint(true) { input ->
@@ -95,7 +99,7 @@ internal class McpHost(
         }
         serving = wanted
         ring.open()
-        subscriptions = capabilities.events.map { event -> capabilities.subscribeJson(event.id) { ring.add(event.id, it) } }
+        subscriptions = capabilities.events.map { event -> capabilities.subscribeJson(event.id) { ring.add(event.id, it, account()) } }
         Log.i("mcp_started port=${settings.port} lan=${settings.lan}")
     }
 
@@ -196,6 +200,7 @@ internal class McpHost(
         "expiresAt" to token.spec.expiresAt,
         "createdAt" to token.createdAt,
         "valid" to (store.valid(token.id) != null),
+        "otherAccount" to (account()?.let { it != token.account } ?: false),
     )
 
     /** For the diagnostics report. */
@@ -225,6 +230,10 @@ internal class McpHost(
 
         fun isLan(name: String): Boolean = LAN.any { name.startsWith(it) }
 
-        fun policy(store: McpStore) = McpPolicy({ store.valid(it)?.spec }, { it in store.settings.destructive })
+        private const val OTHER_ACCOUNT = "This token belongs to another account than the one that is logged in to Douyin; the user has to switch back or make a new token"
+
+        /** A token counts only while its own [account] is the one that capabilities act for. */
+        fun policy(store: McpStore, account: () -> String?) =
+            McpPolicy({ id -> store.valid(id)?.takeIf { it.account == account() }?.spec }, { it in store.settings.destructive })
     }
 }

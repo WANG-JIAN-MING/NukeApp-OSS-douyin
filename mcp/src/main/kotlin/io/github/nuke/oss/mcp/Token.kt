@@ -25,8 +25,8 @@ data class TokenSpec(
     }
 }
 
-/** The secret is not part of it, and nobody can get it back. */
-data class Token(val id: String, val spec: TokenSpec, val createdAt: Long)
+/** The secret is not part of it, and nobody can get it back. [account] is the uid it was made for; it does nothing for another. */
+data class Token(val id: String, val spec: TokenSpec, val createdAt: Long, val account: String)
 
 data class McpSettings(
     val enabled: Boolean = false,

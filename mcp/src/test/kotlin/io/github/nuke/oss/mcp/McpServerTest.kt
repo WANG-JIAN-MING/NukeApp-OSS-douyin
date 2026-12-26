@@ -26,8 +26,8 @@ class McpServerTest {
     @Before fun start() = server.start(loopback, 0)
     @After fun stop() = server.stop()
 
-    private fun send(text: String): String = Socket(loopback, server.port).use { s ->
-        s.soTimeout = 5_000
+    private fun send(text: String, port: Int = server.port): String = Socket(loopback, port).use { s ->
+        s.soTimeout = 10_000
         s.getOutputStream().apply { write(text.toByteArray()); flush() }
         s.getInputStream().readBytes().toString(Charsets.UTF_8)
     }
@@ -94,6 +94,38 @@ class McpServerTest {
         assertEquals(431, status(send(post(headers = auth + (1..101).joinToString("") { "X$it: 1\r\n" }))))
         assertEquals("refused before it is sent", 413, status(send(post("", length = "Content-Length: 8388609\r\n"))))
         assertEquals(413, status(send(post("", length = "Content-Length: 99999999999999999999\r\n"))))
+    }
+
+    @Test fun largeRequestsShareTheirRoom() {
+        // Time enough for megabytes on a busy machine.
+        val server = McpServer(store, McpProtocol(listOf(ToolProvider { listOf(tool) }), "1") {}, readTimeoutMs = 3_000).also { it.start(loopback, 0) }
+        fun ask(text: String) = status(send(text, server.port))
+        val busy = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        work = {
+            busy.countDown()
+            go.await(20, TimeUnit.SECONDS)
+        }
+        fun call(pad: Int) = """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"t","arguments":{"x":"${"a".repeat(pad)}"}}}"""
+        var first = 0
+        val large = Thread { first = ask(post(call(5_000_000))) }.apply { start() }
+        try {
+            assertTrue(busy.await(5, TimeUnit.SECONDS))
+            assertEquals("two of them could fill Douyin's memory", 503, ask(post("", length = "Content-Length: 5000000\r\n")))
+            assertEquals("small ones go on", 200, ask(post()))
+        } finally {
+            go.countDown()
+            large.join()
+        }
+        assertEquals(200, first)
+        assertEquals("the room is free again", 200, ask(post(call(5_000_000))))
+        server.stop()
+    }
+
+    @Test fun withoutMemoryItIsBusy() {
+        work = { throw OutOfMemoryError() }
+        assertEquals(503, status(send(post("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"t"}}"""))))
+        assertEquals(200, status(send(post())))
     }
 
     @Test fun curlWaitsForPermission() = Socket(loopback, server.port).use { s ->
@@ -218,3 +250,5 @@ class McpServerTest {
         assertEquals(200, status(send(post())))
     }
 }
+
+private fun McpStore.create(spec: TokenSpec) = create(spec, "5")

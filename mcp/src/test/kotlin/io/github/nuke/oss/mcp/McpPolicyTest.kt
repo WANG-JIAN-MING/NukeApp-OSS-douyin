@@ -92,12 +92,14 @@ class McpPolicyTest {
         assertFalse(touch(schema, """{"p":$mine}"""))
     }
 
-    @Test fun whatCannotBeCheckedIsNotDestructive() {
+    @Test fun whatCannotBeCheckedChangesNothing() {
         spec = TokenSpec("a", Scope.entries.toSet(), peers = setOf(Peer(PeerType.GROUP, "1")))
         destructive = setOf("a.b")
         assertFalse("a raw packet may go anywhere", may(Audience.PUBLIC, Risk.DESTRUCTIVE))
         assertTrue(may(Audience.PUBLIC, Risk.DESTRUCTIVE, input = """{"properties":{"p":$peer}}"""))
-        assertTrue(may(Audience.PUBLIC, Risk.WRITE))
+        assertFalse("what names no conversation may change all of them", may(Audience.PUBLIC, Risk.WRITE))
+        assertTrue(may(Audience.PUBLIC, Risk.WRITE, input = """{"properties":{"p":$peer}}"""))
+        assertTrue("reading changes nothing", may(Audience.PUBLIC, Risk.READ))
         spec = TokenSpec("a", Scope.entries.toSet())
         assertTrue(may(Audience.PUBLIC, Risk.DESTRUCTIVE))
     }

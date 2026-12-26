@@ -156,7 +156,7 @@ class ApplicationLoaderProfile : LoaderProfile {
                 if (main) ModuleCatalog.sources else emptyList(), safeMode, queries.store, services,
                 dispatcher::serviceFor,
                 CapabilityThreads({ Looper.myLooper() == Looper.getMainLooper() }, mainThread::post),
-                McpHost.policy(mcpStore),
+                McpHost.policy(mcpStore) { services.im()?.uid },
                 { type, id, phase, error ->
                     recorder.record(type, id, phase, error)
                     Log.e("capability_failed owner=$id phase=$phase", error)
@@ -221,6 +221,7 @@ class ApplicationLoaderProfile : LoaderProfile {
                 val server = McpHost(
                     mcpStore, contracts, safeMode, BuildConfig.VERSION_NAME,
                     { id -> "cap_${id.replace('.', '_')}_title".takeIf { it in StringTable.keys }?.let { Strings.byName(it) } },
+                    { services.im()?.uid },
                 ) { token -> ModuleTools(endpoints.endpoints).tools(token) }
                 mcp = server
                 endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read) { scan.rescan() }

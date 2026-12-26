@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /** The last events, in memory only, for clients that poll. Any thread. */
 class EventRing(private val capacity: Int = 500, private val maxAgeMs: Long = 600_000, private val now: () -> Long) {
-    class Event(internal val number: Long, val type: String, val time: Long, val payload: JSONObject)
+    class Event(internal val number: Long, val type: String, val time: Long, val payload: JSONObject, val account: String?)
 
     /** [cursor] asks for what comes after this page; [missed] tells that events were lost in between. */
     class Page(val events: List<Event>, val cursor: String, val missed: Boolean)
@@ -15,12 +15,13 @@ class EventRing(private val capacity: Int = 500, private val maxAgeMs: Long = 60
 
     private var isOpen = true
 
+    /** [account] is the uid that it happened to. */
     @Synchronized
-    fun add(type: String, payload: JSONObject) {
+    fun add(type: String, payload: JSONObject, account: String?) {
         if (!isOpen) return
         dropOld()
         if (events.size == capacity) events.removeFirst()
-        events += Event(++last, type, now(), payload)
+        events += Event(++last, type, now(), payload, account)
     }
 
     /** Forgets everything and takes nothing until [open]. */

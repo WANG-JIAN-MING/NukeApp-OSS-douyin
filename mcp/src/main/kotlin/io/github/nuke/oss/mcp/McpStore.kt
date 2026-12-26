@@ -55,12 +55,12 @@ class McpStore(read: () -> String?, private val write: (String) -> Unit, private
     fun configure(settings: McpSettings) = save(State(settings, state.entries))
 
     @Synchronized
-    fun create(spec: TokenSpec): Created {
+    fun create(spec: TokenSpec, account: String): Created {
         val id = hex(bytes(6))
         // 256 random bits need no slow hash. Hexadecimal digits leave '_' as the only separator.
         val secret = "${PREFIX}_${id}_${hex(bytes(32))}"
         val salt = bytes(16)
-        val token = Token(id, spec, now())
+        val token = Token(id, spec, now(), account)
         save(State(state.settings, state.entries + Entry(token, salt, hash(salt, secret))))
         return Created(token, secret)
     }
@@ -124,6 +124,7 @@ class McpStore(read: () -> String?, private val write: (String) -> Unit, private
             JSONObject().apply {
                 put("id", e.token.id)
                 put("createdAt", e.token.createdAt)
+                put("account", e.token.account)
                 put("salt", Base64.getEncoder().encodeToString(e.salt))
                 put("hash", Base64.getEncoder().encodeToString(e.hash))
                 put("name", spec.name)
@@ -150,7 +151,7 @@ class McpStore(read: () -> String?, private val write: (String) -> Unit, private
                 t.getBoolean("messageEvents"), t.getInt("callsPerMinute"), if (t.has("expiresAt")) t.getLong("expiresAt") else null,
             )
             Entry(
-                Token(t.getString("id"), spec, t.getLong("createdAt")), Base64.getDecoder().decode(t.getString("salt")),
+                Token(t.getString("id"), spec, t.getLong("createdAt"), t.getString("account")), Base64.getDecoder().decode(t.getString("salt")),
                 Base64.getDecoder().decode(t.getString("hash")).also { require(it.size == 32) { "Not a hash" } },
             )
         })
