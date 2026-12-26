@@ -1,5 +1,5 @@
 import { type Bridge, BridgeFailure, endpoint } from "./bridge/client";
-import type { Account, Capability, Diagnostics, Endpoints, Feature, FeatureOption, Insets, Json, Language, McpSettings, McpState, ModuleInfo, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
+import type { Account, Capability, Diagnostics, Endpoints, Feature, FeatureOption, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
 import type { StringKey } from "./i18n/keys.gen";
 
 export interface Notice { kind: "info" | "error"; key: StringKey; detail?: string }
@@ -242,6 +242,11 @@ export class Store {
 
   exportApk(): Promise<void> {
     return this.attempt(async () => { await endpoint(this.bridge, "app.export_apk", {}); });
+  }
+
+  /** Friends and groups; throws when Douyin does not give them. */
+  async loadPeers(): Promise<PeerEntry[]> {
+    return (await endpoint(this.bridge, "module.peers.list", {})).peers;
   }
 
   loadMcp(): Promise<void> {

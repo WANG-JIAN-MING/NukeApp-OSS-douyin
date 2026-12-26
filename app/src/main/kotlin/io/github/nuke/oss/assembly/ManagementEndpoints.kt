@@ -39,6 +39,7 @@ internal class ManagementEndpoints(
     private val capabilities: CapabilityHost,
     private val mcp: McpHost,
     private val account: () -> Map<String, Any?>,
+    private val peers: () -> List<Map<String, Any?>>,
     private val rescan: () -> Unit,
 ) {
     private val import = ConfigImport(features)
@@ -47,6 +48,7 @@ internal class ManagementEndpoints(
         "module.info.get" to read("Version of the module, Douyin and the framework.") { info + mapOf("safeMode" to safeMode) },
         // Not for MCP clients, whose tokens may not cover who the user is.
         "module.account.get" to own(write = false) { account() },
+        "module.peers.list" to own(write = false) { mapOf("peers" to peers()) },
         "module.features.list" to read("Lists the features with their state and options.") { mapOf("features" to features.descriptors.filterNot { it.system }.map(::describe)) },
         "module.features.set" to write("Switches a feature on or off.", """{"type":"object","properties":{"id":{"type":"string"},"enabled":{"type":"boolean"}},"required":["id","enabled"],"additionalProperties":false}""", run = ::setFeature),
         "module.options.set" to write("Sets an option of a feature; module_features_list shows what it takes.", """{"type":"object","properties":{"id":{"type":"string"},"key":{"type":"string"},"value":{}},"required":["id","key","value"],"additionalProperties":false}""", run = ::setOption),

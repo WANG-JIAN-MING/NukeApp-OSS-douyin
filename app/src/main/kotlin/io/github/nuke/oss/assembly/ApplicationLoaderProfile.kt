@@ -173,7 +173,7 @@ class ApplicationLoaderProfile : LoaderProfile {
 
             val manager = FeatureManager(
                 ModuleCatalog.features, kind, safeMode, dispatcher::serviceFor, { store.current }, queries.store,
-                contracts,
+                contracts, HostSurroundings(app, File(dir, "features")),
             ) { id, phase, error ->
                 recorder.record(HookFailures.ownerType(id), id, phase, error)
                 Log.e("feature_failed id=$id phase=$phase", error)
@@ -223,7 +223,7 @@ class ApplicationLoaderProfile : LoaderProfile {
                     { id -> "cap_${id.replace('.', '_')}_title".takeIf { it in StringTable.keys }?.let { Strings.byName(it) } },
                 ) { token -> ModuleTools(endpoints.endpoints).tools(token) }
                 mcp = server
-                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }) { scan.rescan() }
+                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read) { scan.rescan() }
                 queries.listen { backend?.emit("queries.changed") }
                 backend = AppBridgeBackend(
                     endpoints::list, endpoints::call, info, { store.current.language.key },

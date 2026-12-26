@@ -1,10 +1,7 @@
-package io.github.nuke.oss.capability.impl.contact
-
-import io.github.nuke.oss.capability.model.Peer
-import io.github.nuke.oss.capability.model.PeerType
+package io.github.nuke.oss.capability.model
 
 /** Douyin's conversation ids: a group's is a number, that with one person is "0:1:" and both user ids. */
-internal object Conversations {
+object Conversations {
     private val PRIVATE = Regex("0:1:([1-9][0-9]{0,18}):([1-9][0-9]{0,18})")
     private val GROUP = Regex("[1-9][0-9]{0,18}")
 

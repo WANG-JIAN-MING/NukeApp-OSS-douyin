@@ -88,7 +88,7 @@ class FeatureManagerTest {
     )
 
     private fun manager(vararg d: FeatureDescriptor, process: ProcessKind? = ProcessKind.MAIN, safeMode: Boolean = false) =
-        FeatureManager(d.toList(), process, safeMode, { hooks }, { config }, queries, NoContracts, { id, phase, _ -> failures += id to phase })
+        FeatureManager(d.toList(), process, safeMode, { hooks }, { config }, queries, NoContracts, NoSurroundings, { id, phase, _ -> failures += id to phase })
 
     private fun enable(vararg ids: String, options: Map<String, Any?> = emptyMap()) {
         config = ModuleConfig(config.generation + 1, emptyMap(), ids.associateWith { FeatureSettings(true, options) })

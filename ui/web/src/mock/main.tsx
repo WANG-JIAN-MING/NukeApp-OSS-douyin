@@ -24,6 +24,7 @@ let features: Feature[] = query.has("empty") ? [] : [
     { key: "mode", kind: "enum", default: "ALL", value: "ALL", values: ["ALL", "MENTIONS"] },
     { key: "marks", kind: "enum_set", default: [], value: ["RED"], values: ["RED", "GREEN", "BLUE"] },
     { key: "keywords", kind: "string_list", default: [], value: ["alpha", "beta"], maxItems: 5 },
+    { key: "chats", kind: "peer_list", default: [], value: ["0:1:1:3", "0:1:1:99"], groups: true, maxItems: 50 },
   ] },
   { ...base, id: "chat.keep_recalled", category: "chat", hotToggle: false, status: "AVAILABLE", enabled: true, restartRequired: true },
   { ...base, id: "sharing.trim_panel", category: "sharing", status: "LOCKED_QUERY", enabled: false, reasons: chain },
@@ -61,6 +62,10 @@ const avatar = `data:image/svg+xml,${encodeURIComponent(face)}`;
 const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints[E][1] } = {
   "module.info.get": () => ({ version: "0.1.0", buildId: "dev", buildType: "mock" }),
   "module.account.get": () => (query.has("empty") ? { uid: null, nick: null, avatar: null } : { uid: "10001", nick: "Nuke", avatar }),
+  "module.peers.list": () => {
+    if (query.has("empty")) throw new BridgeFailure("NOT_READY", "The IM SDK is not logged in");
+    return { peers: [{ id: "0:1:1:2", name: "Alice", group: false }, { id: "0:1:1:3", name: "Bob", group: false }, { id: "7001", name: "Family", group: true }] };
+  },
   "module.features.list": () => ({ features }),
   "module.features.set": ({ id, enabled }) => change(id, (x) => ({ ...x, enabled, installed: enabled, status: enabled ? "AVAILABLE" : "DISABLED" })),
   "module.options.set": ({ id, key, value }) => change(id, (x) => ({ ...x, options: x.options.map((o) => (o.key === key ? { ...o, value } as FeatureOption : o)) })),

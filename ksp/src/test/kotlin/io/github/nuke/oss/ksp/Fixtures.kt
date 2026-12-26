@@ -14,6 +14,7 @@ object Fixtures {
         class EnumOption<E : Enum<E>>(default: E, val values: List<E>) : Option<E>(default)
         class EnumSetOption<E : Enum<E>>(default: Set<E>, val values: List<E>) : Option<Set<E>>(default)
         class StringListOption(val maxItems: Int) : Option<List<String>>(emptyList())
+        class PeerListOption(val groups: Boolean, val maxItems: Int) : Option<List<String>>(emptyList())
         fun boolOption(default: Boolean = false): BoolOption = BoolOption(default)
         fun intOption(default: Int, range: IntRange): IntOption = IntOption(default, range)
         fun stringOption(default: String = "", maxLength: Int = 200): StringOption = StringOption(default, maxLength)

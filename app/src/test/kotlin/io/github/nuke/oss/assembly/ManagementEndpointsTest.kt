@@ -20,6 +20,7 @@ import io.github.nuke.oss.feature.api.OptionSpec
 import io.github.nuke.oss.feature.api.intOption
 import io.github.nuke.oss.feature.api.runtime.FeatureManager
 import io.github.nuke.oss.feature.api.runtime.NoContracts
+import io.github.nuke.oss.feature.api.runtime.NoSurroundings
 import io.github.nuke.oss.host.storage.AtomicFile
 import io.github.nuke.oss.host.storage.BootGuard
 import io.github.nuke.oss.host.storage.ConfigCodec
@@ -182,14 +183,14 @@ class ManagementEndpointsTest {
         val hooks = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(HookService::class.java)) { _, _, _ -> null } as HookService
         features = FeatureManager(
             listOf(descriptor("misc.x"), descriptor("system.y")), ProcessKind.MAIN, false, { hooks }, { config.current },
-            queries.store, NoContracts, { _, _, _ -> },
+            queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
         features.install(Stage.EARLY)
         config.addListener { features.configChanged() }
         endpoints = ManagementEndpoints(
             features, config, failures, recorder, boot, safeMode = false, info = mapOf("buildId" to "b1", "loader" to "XPOSED82"),
             onMain = { it() }, queries = queries, capabilities = capabilities, mcp = mcp,
-            account = { mapOf("uid" to "10001", "nick" to null, "avatar" to null) }, rescan = { rescans++ },
+            account = { mapOf("uid" to "10001", "nick" to null, "avatar" to null) }, peers = { listOf(mapOf("id" to "7", "name" to "Family", "group" to true)) }, rescan = { rescans++ },
         )
     }
 
@@ -222,9 +223,9 @@ class ManagementEndpointsTest {
 
     @Test fun anOptionLeavesTheDefaultSwitchAlone() {
         features = FeatureManager(
-            listOf(descriptor("misc.on", on = true)), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, { _, _, _ -> },
+            listOf(descriptor("misc.on", on = true)), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, {})
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, {})
         assertTrue(call("module.options.set", "id" to "misc.on", "key" to "count", "value" to 7).getBoolean("enabled"))
         assertEquals("[\"misc.on\"]", call("module.diagnostics.report").getJSONArray("enabledFeatures").toString())
         val stored = ConfigCodec.decode(File(tmp.root, "config.json").readText())
@@ -349,9 +350,9 @@ class ManagementEndpointsTest {
 
     @Test fun aLockedFeatureTellsWhy() {
         features = FeatureManager(
-            listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, { _, _, _ -> },
+            listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, {})
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, {})
         val x = call("module.features.list").getJSONArray("features").getJSONObject(0)
         assertEquals("LOCKED_QUERY", x.getString("status"))
         assertEquals(2, x.getJSONArray("reasons").length())
@@ -375,9 +376,9 @@ class ManagementEndpointsTest {
 
     @Test fun reportTellsWhyAFeatureIsLocked() {
         features = FeatureManager(
-            listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, { _, _, _ -> },
+            listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, {})
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, {})
         assertEquals("[\"q.Below\",\"q.Lost\"]", call("module.diagnostics.report").getJSONArray("features").getJSONObject(0).getJSONArray("reasons").toString())
     }
 
@@ -405,6 +406,7 @@ class ManagementEndpointsTest {
         assertEquals("READ", effects["module.features.list"])
         assertEquals("WRITE", effects["module.config.import"])
         assertEquals("READ", effects["module.account.get"])
-        assertEquals(24, effects.size)
+        assertEquals("READ", effects["module.peers.list"])
+        assertEquals(25, effects.size)
     }
 }

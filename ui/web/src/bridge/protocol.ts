@@ -39,7 +39,9 @@ export type FeatureOption =
   | (OptionBase<"string", string> & { maxLength: number })
   | (OptionBase<"enum", string> & { values: string[] })
   | (OptionBase<"enum_set", string[]> & { values: string[] })
-  | (OptionBase<"string_list", string[]> & { maxItems: number });
+  | (OptionBase<"string_list", string[]> & { maxItems: number })
+  /** Ids of conversations; `groups` allows more than friends. */
+  | (OptionBase<"peer_list", string[]> & { groups: boolean; maxItems: number });
 
 export interface Feature {
   id: string;
@@ -96,6 +98,9 @@ export interface Settings { language: Language; developerMode: boolean; haptics:
 /** Who is logged in, or nulls. The avatar is a data URL. */
 export interface Account { uid: string | null; nick: string | null; avatar: string | null }
 
+/** A friend or a group, by the id of the conversation. */
+export interface PeerEntry { id: string; name: string; group: boolean }
+
 export type Scope = "READ" | "WRITE" | "DESTRUCTIVE" | "ADMIN";
 export interface Peer { type: "FRIEND" | "GROUP" | "TEMP"; id: string }
 export interface TokenSpec {
@@ -125,6 +130,7 @@ type Empty = Record<string, never>;
 export interface Endpoints {
   "module.info.get": [Empty, ModuleInfo];
   "module.account.get": [Empty, Account];
+  "module.peers.list": [Empty, { peers: PeerEntry[] }];
   "module.features.list": [Empty, { features: Feature[] }];
   "module.features.set": [{ id: string; enabled: boolean }, Feature];
   "module.options.set": [{ id: string; key: string; value: Json }, Feature];

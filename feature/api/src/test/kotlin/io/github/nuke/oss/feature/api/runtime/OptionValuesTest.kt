@@ -7,6 +7,7 @@ import io.github.nuke.oss.feature.api.boolOption
 import io.github.nuke.oss.feature.api.enumOption
 import io.github.nuke.oss.feature.api.enumSetOption
 import io.github.nuke.oss.feature.api.intOption
+import io.github.nuke.oss.feature.api.peerListOption
 import io.github.nuke.oss.feature.api.stringListOption
 import io.github.nuke.oss.feature.api.stringOption
 import org.junit.Assert.assertEquals
@@ -22,6 +23,8 @@ class OptionValuesTest {
     private val mode = enumOption(Mode.SOME)
     private val list = stringListOption(maxItems = 2)
     private val modes = enumSetOption(Mode.SOME)
+    private val peers = peerListOption(maxItems = 2)
+    private val friends = peerListOption(groups = false)
 
     @Test fun parsesEachKind() {
         assertEquals(true, OptionValues.parse(bool, true))
@@ -31,6 +34,8 @@ class OptionValuesTest {
         assertEquals(listOf("a"), OptionValues.parse(list, listOf("a")))
         assertEquals(setOf(Mode.ALL, Mode.SOME), OptionValues.parse(modes, listOf("SOME", "ALL")))
         assertEquals(emptySet<Mode>(), OptionValues.parse(modes, emptyList<String>()))
+        assertEquals(listOf("7", "0:1:1:2"), OptionValues.parse(peers, listOf("7", "0:1:1:2")))
+        assertEquals("each only once", listOf("0:1:1:2"), OptionValues.parse(friends, listOf("0:1:1:2", "0:1:1:2")))
     }
 
     @Test fun rejectsBadValues() {
@@ -38,6 +43,7 @@ class OptionValuesTest {
             bool to "true", bool to null, int to 11, int to 1.5, int to Long.MAX_VALUE, int to (1L shl 32) + 5,
             text to "abcd", mode to "NONE", list to listOf("a", "b", "c"), list to listOf("a", 1), list to "a",
             modes to listOf("NONE"), modes to listOf(1), modes to "ALL",
+            peers to listOf("1", "2", "3"), peers to listOf(""), peers to listOf("1".repeat(129)), peers to listOf(7), friends to listOf("7"),
         )
         for ((option, value) in bad) {
             assertThrows("$option $value", IllegalArgumentException::class.java) { OptionValues.parse(option, value) }
@@ -76,6 +82,10 @@ class OptionValuesTest {
         val l = OptionValues.schema(OptionSpec("l", OptionKind.STRING_LIST, emptyList()), list)
         assertEquals("string_list", l["kind"])
         assertEquals(2, l["maxItems"])
+        val p = OptionValues.schema(OptionSpec("p", OptionKind.PEER_LIST, emptyList()), friends)
+        assertEquals("peer_list", p["kind"])
+        assertEquals(false, p["groups"])
+        assertEquals(200, p["maxItems"])
         val s = OptionValues.schema(OptionSpec("s", OptionKind.ENUM_SET, listOf("ALL", "SOME")), modes)
         assertEquals("enum_set", s["kind"])
         assertEquals(listOf("SOME"), s["default"])

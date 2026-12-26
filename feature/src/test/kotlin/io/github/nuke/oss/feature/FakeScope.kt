@@ -1,5 +1,7 @@
 package io.github.nuke.oss.feature
 
+import android.app.Activity
+import android.app.Dialog
 import io.github.nuke.oss.capability.Capability
 import io.github.nuke.oss.capability.Event
 import io.github.nuke.oss.capability.client.Call
@@ -11,7 +13,9 @@ import io.github.nuke.oss.feature.api.FeatureConfig
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureEvents
 import io.github.nuke.oss.feature.api.FeatureScope
+import io.github.nuke.oss.feature.api.FeatureUi
 import io.github.nuke.oss.feature.api.Option
+import io.github.nuke.oss.feature.api.Pending
 import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.query.Query
 import io.github.nuke.oss.query.QueryResults
@@ -27,10 +31,12 @@ import io.github.nuke.oss.runtime.hook.HookDispatcher
 import io.github.nuke.oss.runtime.hook.HookService
 import io.github.nuke.oss.runtime.hook.Outcome
 import io.github.nuke.oss.runtime.hook.RemovalCapability
+import java.io.File
 import java.lang.reflect.Constructor
 import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.nio.file.Files
 
 /** Runs a feature's Hooks through the real dispatcher; [results] has what each of its queries found, a list for a [MethodsQuery]. */
 class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : FeatureScope {
@@ -38,6 +44,10 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
 
     val values = HashMap<Option<*>, Any>()
     val calls = ArrayList<PendingCall>()
+    val toasts = ArrayList<String>()
+
+    /** Work for later with its delay in ms; [runPosted] runs it. */
+    val posted = ArrayList<Pair<Long, () -> Unit>>()
 
     /** What Hook callbacks threw; the dispatcher keeps it from the caller. */
     val failures = ArrayList<Throwable>()
@@ -94,6 +104,29 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
             return EventSubscription {}
         }
     }
+
+    override val ui: FeatureUi = object : FeatureUi {
+        override var activity: Activity? = null
+        override fun toast(text: String) = Unit.also { toasts += text }
+
+        /** There are no resources here: only what the string is filled with. */
+        override fun toast(id: Int, vararg args: Any) = toast(args.joinToString())
+        override fun <D : Dialog> show(onDismiss: () -> Unit, create: (Activity) -> D): D? = null
+        override fun onActivity(change: (Activity, Boolean) -> Unit) = Unit
+    }
+    override val folder: File by lazy { Files.createTempDirectory("feature").toFile().apply { deleteOnExit() } }
+    override val isClosed: Boolean = false
+
+    override fun post(delayMs: Long, action: () -> Unit): Pending {
+        val task = delayMs to action
+        posted += task
+        return Pending { posted -= task }
+    }
+
+    fun runPosted() = posted.toList().also { posted.clear() }.forEach { it.second() }
+
+    /** At once. */
+    override fun background(action: () -> Unit) = action()
 
     override fun isAvailable(capability: Capability<*, *>) = true
     override fun isAvailable(event: Event<*>) = true

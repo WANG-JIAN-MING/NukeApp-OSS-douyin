@@ -7,6 +7,7 @@ import io.github.nuke.oss.capability.client.EventSubscription
 import io.github.nuke.oss.query.Query
 import io.github.nuke.oss.query.QueryResults
 import io.github.nuke.oss.runtime.hook.HookService
+import java.io.File
 
 /** A feature's behaviour; the class carries @Feature and its options (docs/07 section 2). */
 interface FeatureEntry {
@@ -29,6 +30,20 @@ interface FeatureScope {
 
     /** Listens to the events named there. */
     val events: FeatureEvents
+
+    val ui: FeatureUi
+
+    /** A folder of this feature's own in Douyin's private storage; it exists. */
+    val folder: File
+
+    /** Any thread. Runs [action] on the main thread after [delayMs], unless the scope closes before. */
+    fun post(delayMs: Long = 0, action: () -> Unit): Pending
+
+    /** Any thread. Runs [action] on a thread that may wait for files and the network; it is not stopped when the scope closes. */
+    fun background(action: () -> Unit)
+
+    /** True once the scope closed, for long work in [background]. */
+    val isClosed: Boolean
 
     /** Whether an @Optional [query] can be used. */
     fun isAvailable(query: Query): Boolean = queries.isAvailable(query)

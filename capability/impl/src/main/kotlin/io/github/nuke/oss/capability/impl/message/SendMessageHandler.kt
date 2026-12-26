@@ -2,8 +2,8 @@ package io.github.nuke.oss.capability.impl.message
 
 import io.github.nuke.oss.capability.CapabilityHandler
 import io.github.nuke.oss.capability.client.ErrorCode
-import io.github.nuke.oss.capability.impl.contact.Conversations
 import io.github.nuke.oss.capability.impl.notReady
+import io.github.nuke.oss.capability.model.Conversations
 import io.github.nuke.oss.capability.model.Element
 import io.github.nuke.oss.capability.model.Peer
 import io.github.nuke.oss.capability.model.PeerType

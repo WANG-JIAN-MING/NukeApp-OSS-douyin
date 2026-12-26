@@ -32,6 +32,13 @@ class StringListOption(val maxItems: Int) : Option<List<String>>(emptyList()) {
     }
 }
 
+/** Conversations by their ids ([io.github.nuke.oss.capability.model.Peer.id]); without [groups] only those with friends. */
+class PeerListOption(val groups: Boolean, val maxItems: Int) : Option<List<String>>(emptyList()) {
+    init {
+        require(maxItems > 0) { "maxItems must be positive" }
+    }
+}
+
 fun boolOption(default: Boolean = false): BoolOption = BoolOption(default)
 
 fun intOption(default: Int, range: IntRange): IntOption = IntOption(default, range)
@@ -43,3 +50,5 @@ inline fun <reified E : Enum<E>> enumOption(default: E): EnumOption<E> = EnumOpt
 inline fun <reified E : Enum<E>> enumSetOption(vararg default: E): EnumSetOption<E> = EnumSetOption(default.toSet(), enumValues<E>().toList())
 
 fun stringListOption(maxItems: Int = 100): StringListOption = StringListOption(maxItems)
+
+fun peerListOption(groups: Boolean = true, maxItems: Int = 200): PeerListOption = PeerListOption(groups, maxItems)

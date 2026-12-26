@@ -16,6 +16,7 @@ object Members {
     private class Known {
         val methods = ConcurrentHashMap<String, List<Method>>()
         val fields = ConcurrentHashMap<String, Optional<Field>>()
+        val serialized = ConcurrentHashMap<String, Optional<Field>>()
     }
 
     private val known = WeakHashMap<Class<*>, Known>()
@@ -34,6 +35,13 @@ object Members {
 
     /** The value of the field [name]; null when it is null or there is no such field. */
     fun fieldOrNull(owner: Any, name: String): Any? = fieldNamed(owner, name)?.get(owner)
+
+    /**
+     * The value of the field that JSON calls [name]: Gson models keep that name in an annotation while the field's own may be
+     * obfuscated. A field that is itself called so comes second.
+     */
+    fun serializedOrNull(owner: Any, name: String): Any? =
+        knownOf(owner.javaClass).serialized.getOrPut(name) { Optional.ofNullable(findSerialized(owner.javaClass, name)) }.orElse(null)?.get(owner)
 
     /** Throws NoSuchFieldException when there is no field [name]. */
     fun set(owner: Any, name: String, value: Any?) {
@@ -67,6 +75,23 @@ object Members {
     private fun findField(type: Class<*>, name: String): Field? =
         superclasses(type).flatMap { it.declaredFields.asSequence() }.firstOrNull { it.name == name && !Modifier.isStatic(it.modifiers) }
             ?.apply { isAccessible = true }
+
+    private fun findSerialized(type: Class<*>, name: String): Field? =
+        superclasses(type).takeWhile { it != Any::class.java }.flatMap { it.declaredFields.asSequence() }
+            .firstOrNull { !Modifier.isStatic(it.modifiers) && name in serializedNames(it) }?.apply { isAccessible = true } ?: findField(type, name)
+
+    /** The annotation is known by its name, since the host's Gson is not on the module's class path. */
+    private fun serializedNames(field: Field): List<String> {
+        val annotation = field.declaredAnnotations.firstOrNull { it.annotationClass.java.name == SERIALIZED_NAME } ?: return emptyList()
+        fun read(element: String) = try {
+            annotation.annotationClass.java.getMethod(element).invoke(annotation)
+        } catch (_: ReflectiveOperationException) {
+            null
+        }
+        return listOfNotNull(read("value") as? String) + (read("alternate") as? Array<*>).orEmpty().filterIsInstance<String>()
+    }
+
+    private const val SERIALIZED_NAME = "com.google.gson.annotations.SerializedName"
 
     private fun superclasses(type: Class<*>): Sequence<Class<*>> = generateSequence(type) { it.superclass }
 }

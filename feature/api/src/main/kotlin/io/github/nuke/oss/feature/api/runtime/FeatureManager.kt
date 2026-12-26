@@ -40,6 +40,7 @@ class FeatureManager(
     private val config: () -> ModuleConfig,
     private val queries: QueryStore,
     private val contracts: ContractAccess,
+    private val surroundings: Surroundings,
     private val onFailure: (id: String, phase: FailurePhase, error: Throwable) -> Unit,
 ) {
     private class Instance(val entry: FeatureEntry, val options: List<Option<*>>)
@@ -160,7 +161,7 @@ class FeatureManager(
             val instance = instance(d)
             scope = ActiveScope(
                 d, contracts, hooks(d.id), results, results.resultsFor(d.id, d.requires + d.optional),
-                { read(d, instance, it) }, { onFailure(d.id, FailurePhase.UNINSTALL, it) },
+                surroundings, { read(d, instance, it) }, { onFailure(d.id, FailurePhase.EVENT_DELIVERY, it) }, { onFailure(d.id, FailurePhase.UNINSTALL, it) },
             )
             // Registered first, so that a callback failing during install finds the scope to close.
             synchronized(lock) { scopes[d.id] = scope }

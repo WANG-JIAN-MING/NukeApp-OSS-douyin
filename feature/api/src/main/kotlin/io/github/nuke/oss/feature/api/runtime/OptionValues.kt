@@ -6,6 +6,7 @@ import io.github.nuke.oss.feature.api.EnumSetOption
 import io.github.nuke.oss.feature.api.IntOption
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.OptionSpec
+import io.github.nuke.oss.feature.api.PeerListOption
 import io.github.nuke.oss.feature.api.StringListOption
 import io.github.nuke.oss.feature.api.StringOption
 
@@ -31,11 +32,17 @@ object OptionValues {
             require(unknown.isEmpty()) { "Expected any of ${option.values.joinToString { it.name }}" }
             option.values.filterTo(LinkedHashSet()) { it.name in names }
         }
-        is StringListOption -> {
-            val items = requireNotNull(json as? List<*>) { "Expected a list" }
-            require(items.size <= option.maxItems) { "More than ${option.maxItems} items" }
-            items.map { requireNotNull(it as? String) { "Expected a list of strings" } }
+        is StringListOption -> strings(json, option.maxItems)
+        is PeerListOption -> strings(json, option.maxItems).distinct().onEach { id ->
+            require(id.length in 1..MAX_PEER_ID && id.isNotBlank()) { "Expected conversation ids" }
+            require(option.groups || ':' in id) { "Expected conversations with friends only" }
         }
+    }
+
+    private fun strings(json: Any?, limit: Int): List<String> {
+        val items = requireNotNull(json as? List<*>) { "Expected a list" }
+        require(items.size <= limit) { "More than $limit items" }
+        return items.map { requireNotNull(it as? String) { "Expected a list of strings" } }
     }
 
     /** The stored value of [option], or its default when none is stored or the stored one is no longer valid. */
@@ -72,6 +79,12 @@ object OptionValues {
             is StringOption -> put("maxLength", option.maxLength)
             is EnumOption<*>, is EnumSetOption<*> -> put("values", spec.values)
             is StringListOption -> put("maxItems", option.maxItems)
+            is PeerListOption -> {
+                put("groups", option.groups)
+                put("maxItems", option.maxItems)
+            }
         }
     }
+
+    private const val MAX_PEER_ID = 128
 }

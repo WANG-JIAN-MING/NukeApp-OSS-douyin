@@ -1,5 +1,7 @@
 package io.github.nuke.oss.feature.api.runtime
 
+import android.app.Activity
+import android.app.Dialog
 import io.github.nuke.oss.capability.Capability
 import io.github.nuke.oss.capability.Event
 import io.github.nuke.oss.capability.client.Call
@@ -11,7 +13,10 @@ import io.github.nuke.oss.feature.api.FeatureConfig
 import io.github.nuke.oss.feature.api.FeatureDescriptor
 import io.github.nuke.oss.feature.api.FeatureEvents
 import io.github.nuke.oss.feature.api.FeatureScope
+import io.github.nuke.oss.feature.api.FeatureUi
 import io.github.nuke.oss.feature.api.Option
+import io.github.nuke.oss.feature.api.Pending
+import io.github.nuke.oss.host.ui.Screen
 import io.github.nuke.oss.runtime.hook.AfterFrame
 import io.github.nuke.oss.runtime.hook.BeforeFrame
 import io.github.nuke.oss.runtime.hook.CallFrame
@@ -22,7 +27,9 @@ import io.github.nuke.oss.runtime.hook.HookService
 import io.github.nuke.oss.runtime.hook.InterceptFrame
 import io.github.nuke.oss.runtime.hook.Outcome
 import io.github.nuke.oss.runtime.hook.Subscription
+import java.io.File
 import java.lang.reflect.Executable
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Everything one installed feature registered; [close] releases it, newest first, exactly once. */
 internal class ActiveScope(
@@ -32,7 +39,10 @@ internal class ActiveScope(
     /** The results the feature was started with. */
     val basis: QuerySnapshot,
     override val queries: QueryResults,
+    private val surroundings: Surroundings,
     private val read: (Option<*>) -> Any?,
+    /** A callback failed that no Hook called; the feature goes on (docs/11 section 3, EVENT_DELIVERY). */
+    private val onCallbackFailure: (Throwable) -> Unit,
     private val onCloseFailure: (Throwable) -> Unit,
 ) : FeatureScope {
     private val lock = Any()
@@ -40,7 +50,7 @@ internal class ActiveScope(
     private val changeActions = mutableListOf<() -> Unit>()
     private var closed = false
 
-    val isClosed: Boolean get() = synchronized(lock) { closed }
+    override val isClosed: Boolean get() = synchronized(lock) { closed }
 
     override val hooks: HookService = ScopedHooks(backend)
 
@@ -67,6 +77,68 @@ internal class ActiveScope(
     }
 
     override fun onClose(action: () -> Unit) = register(closeActions, action)
+
+    override val folder: File get() = surroundings.folder(feature.id)
+
+    override val ui: FeatureUi = ScopedUi(surroundings.screen)
+
+    override fun post(delayMs: Long, action: () -> Unit): Pending {
+        lateinit var forget: () -> Unit
+        // The task may be over before it can be registered.
+        val over = AtomicBoolean()
+        val cancel = surroundings.screen.post(delayMs) {
+            over.set(true)
+            synchronized(lock) { closeActions -= forget }
+            contained(action)
+        }
+        forget = { cancel() }
+        synchronized(lock) {
+            if (closed) cancel() else if (!over.get()) closeActions += forget
+        }
+        return Pending {
+            synchronized(lock) { closeActions -= forget }
+            cancel()
+        }
+    }
+
+    override fun background(action: () -> Unit) = surroundings.background { contained(action) }
+
+    /** Runs a callback that Douyin's own code would otherwise have to survive. */
+    private fun contained(action: () -> Unit) {
+        try {
+            whileOpen(action)
+        } catch (t: Throwable) {
+            if (t is VirtualMachineError) throw t
+            onCallbackFailure(t)
+        }
+    }
+
+    private inner class ScopedUi(private val screen: Screen) : FeatureUi {
+        override val activity: Activity? get() = screen.activity
+
+        override fun toast(text: String) {
+            if (!isClosed) screen.toast(text)
+        }
+
+        override fun <D : Dialog> show(onDismiss: () -> Unit, create: (Activity) -> D): D? {
+            val activity = activity ?: return null
+            val dialog = create(activity)
+            // A dialog of an Activity that is gone cannot be dismissed any more.
+            val dismiss: () -> Unit = { surroundings.screen.post(0) { if (!activity.isDestroyed) dialog.dismiss() } }
+            dialog.setOnDismissListener {
+                synchronized(lock) { closeActions -= dismiss }
+                contained(onDismiss)
+            }
+            onClose(dismiss)
+            dialog.show()
+            return dialog
+        }
+
+        override fun onActivity(change: (Activity, Boolean) -> Unit) {
+            val stop = screen.listen { activity, front -> contained { change(activity, front) } }
+            onClose(stop)
+        }
+    }
 
     /** A failing subscription is dropped; the others go on (docs/11 section 3, EVENT_DELIVERY). */
     fun configChanged(onFailure: (Throwable) -> Unit) {
@@ -110,7 +182,7 @@ internal class ActiveScope(
     }
 
     /** Using the scope fails once another thread closed it; for a callback under way that is no failure of the feature. */
-    private inline fun whileOpen(action: () -> Unit) {
+    private fun whileOpen(action: () -> Unit) {
         if (isClosed) return
         try {
             action()

@@ -1,7 +1,7 @@
 package io.github.nuke.oss.capability.impl.message
 
 import io.github.nuke.oss.capability.EventSource
-import io.github.nuke.oss.capability.impl.contact.Conversations
+import io.github.nuke.oss.capability.model.Conversations
 import io.github.nuke.oss.capability.model.Element
 import io.github.nuke.oss.capability.spec.message.MessageReceived
 import io.github.nuke.oss.capability.spi.Bootstrappable

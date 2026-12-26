@@ -86,7 +86,7 @@ class FeatureContractsTest {
         val config = ModuleConfig(1, emptyMap(), mapOf("a.x" to FeatureSettings(true, emptyMap())))
         return FeatureManager(
             listOf(d), ProcessKind.MAIN, false, { CountingHooks() }, { config }, QueryStore(emptyList(), javaClass.classLoader!!),
-            contracts, { id, phase, _ -> failures += id to phase },
+            contracts, NoSurroundings, { id, phase, _ -> failures += id to phase },
         )
     }
 

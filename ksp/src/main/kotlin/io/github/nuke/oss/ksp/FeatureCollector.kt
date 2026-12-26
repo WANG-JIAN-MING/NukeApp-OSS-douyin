@@ -117,6 +117,7 @@ class FeatureCollector(private val logger: KSPLogger) {
             "EnumOption" to "ENUM",
             "EnumSetOption" to "ENUM_SET",
             "StringListOption" to "STRING_LIST",
+            "PeerListOption" to "PEER_LIST",
         ).mapKeys { "${Names.API_PACKAGE}.${it.key}" }
     }
 }
