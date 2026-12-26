@@ -1,10 +1,11 @@
 {
-  "dex": 249206,
-  "other": 2688,
-  "resources.arsc": 33067,
+  "dex": 173605,
+  "other": 2697,
+  "res": 2338,
+  "resources.arsc": 42584,
   "so/libdexkit.so": 414734,
-  "so/libnuke_guard.so": 12592,
-  "total": 968598,
-  "webui": 117040,
-  "zygisk": 164966
+  "so/libnuke_guard.so": 12575,
+  "total": 937541,
+  "webui": 118181,
+  "zygisk": 170830
 }
