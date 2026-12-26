@@ -8,7 +8,7 @@ import org.json.JSONObject
  * no limits; this one follows RFC 8259 and stops early. Whole numbers become Long, or BigInteger when they do not fit.
  */
 object StrictJson {
-    const val MAX_BYTES = 64 * 1024
+    const val MAX_BYTES = 8 * 1024 * 1024
     const val MAX_DEPTH = 32
     const val MAX_VALUES = 16_384
 

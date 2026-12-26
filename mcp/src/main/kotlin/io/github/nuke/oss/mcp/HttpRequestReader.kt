@@ -89,7 +89,7 @@ internal class HttpRequestReader(private val socket: Socket, headTimeoutMs: Int,
     private companion object {
         const val MAX_HEAD = 16 * 1024
         const val MAX_HEADERS = 100
-        const val MAX_BODY = 64 * 1024
+        const val MAX_BODY = 8 * 1024 * 1024
         val REQUEST_LINE = Regex("([A-Z]{1,16}) (/[^ ]*) HTTP/1\\.[01]")
         val HEADER = Regex("([!#$%&'*+.^_`|~0-9A-Za-z-]+):(.*)")
         val LISTS = setOf("accept", "accept-encoding", "accept-language", "cache-control", "via", "x-forwarded-for")

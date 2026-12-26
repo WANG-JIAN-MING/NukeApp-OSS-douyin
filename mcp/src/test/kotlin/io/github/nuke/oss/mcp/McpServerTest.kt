@@ -92,7 +92,7 @@ class McpServerTest {
     @Test fun sizesHaveLimits() {
         assertEquals(431, status(send(post(headers = auth + "X: ${"a".repeat(17_000)}\r\n"))))
         assertEquals(431, status(send(post(headers = auth + (1..101).joinToString("") { "X$it: 1\r\n" }))))
-        assertEquals("refused before it is sent", 413, status(send(post("", length = "Content-Length: 65537\r\n"))))
+        assertEquals("refused before it is sent", 413, status(send(post("", length = "Content-Length: 8388609\r\n"))))
         assertEquals(413, status(send(post("", length = "Content-Length: 99999999999999999999\r\n"))))
     }
 

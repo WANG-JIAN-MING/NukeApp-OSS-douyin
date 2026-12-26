@@ -46,8 +46,8 @@ class StrictJsonTest {
         assertTrue(problem(wide(16_385)).contains("16384 values"))
 
         fun long(bytes: Int) = "{\"a\":\"" + "\u00e9".repeat((bytes - 8) / 2) + "\"}"
-        StrictJson.parseObject(long(65_536))
-        assertTrue("bytes count, not characters", problem(long(65_538)).contains("65536 bytes"))
+        StrictJson.parseObject(long(8_388_608))
+        assertTrue("bytes count, not characters", problem(long(8_388_610)).contains("8388608 bytes"))
     }
 
     @Test fun integersBeyondEveryNumberAreRejected() {
