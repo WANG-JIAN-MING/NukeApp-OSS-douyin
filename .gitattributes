@@ -1,2 +1,3 @@
-# Preserve the upstream ISC license formatting.
-apps/module/src/main/resources/third-party/Zygisk-ISC.txt whitespace=-blank-at-eof
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary

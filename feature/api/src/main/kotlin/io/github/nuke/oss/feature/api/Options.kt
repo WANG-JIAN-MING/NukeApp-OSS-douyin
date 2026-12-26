@@ -1,0 +1,40 @@
+package io.github.nuke.oss.feature.api
+
+/**
+ * A feature option (docs/07 section 6): a property of the feature whose name gives the option key. Defaults and limits
+ * are used at run time only; the KSP processor reads the property's name and type.
+ */
+sealed class Option<T>(val default: T)
+
+class BoolOption(default: Boolean) : Option<Boolean>(default)
+
+class IntOption(default: Int, val range: IntRange) : Option<Int>(default) {
+    init {
+        require(default in range) { "Default $default is outside $range" }
+    }
+}
+
+class StringOption(default: String, val maxLength: Int) : Option<String>(default) {
+    init {
+        require(maxLength > 0) { "maxLength must be positive" }
+        require(default.length <= maxLength) { "Default is longer than $maxLength" }
+    }
+}
+
+class EnumOption<E : Enum<E>>(default: E, val values: List<E>) : Option<E>(default)
+
+class StringListOption(val maxItems: Int) : Option<List<String>>(emptyList()) {
+    init {
+        require(maxItems > 0) { "maxItems must be positive" }
+    }
+}
+
+fun boolOption(default: Boolean = false): BoolOption = BoolOption(default)
+
+fun intOption(default: Int, range: IntRange): IntOption = IntOption(default, range)
+
+fun stringOption(default: String = "", maxLength: Int = 200): StringOption = StringOption(default, maxLength)
+
+inline fun <reified E : Enum<E>> enumOption(default: E): EnumOption<E> = EnumOption(default, enumValues<E>().toList())
+
+fun stringListOption(maxItems: Int = 100): StringListOption = StringListOption(maxItems)

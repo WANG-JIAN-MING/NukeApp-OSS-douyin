@@ -1,0 +1,42 @@
+package io.github.nuke.oss.query
+
+import org.luckypray.dexkit.query.FindClass
+import org.luckypray.dexkit.query.FindField
+import org.luckypray.dexkit.query.FindMethod
+
+/**
+ * One thing to locate in the host (docs/06 section 2). Declared as an object inside a @QueryGroup object; [version]
+ * changes with the matcher, which makes only this query's cached result stale.
+ */
+sealed class Query(val version: Int) {
+    init {
+        require(version >= 1) { "Query version must be at least 1" }
+    }
+}
+
+/** Exactly one class. */
+abstract class ClassQuery(version: Int, val find: FindClass.(QueryContext) -> Unit) : Query(version)
+
+/** Exactly one method or constructor, found by DexKit or by reflection. */
+sealed class SingleMethodQuery(version: Int) : Query(version)
+
+/** Found by DexKit. Only for what [HostMethod] cannot find: an unknown class, or a method known by what its code does. */
+abstract class MethodQuery(version: Int, val find: FindMethod.(QueryContext) -> Unit) : SingleMethodQuery(version)
+
+/** Exactly one field. */
+abstract class FieldQuery(version: Int, val find: FindField.(QueryContext) -> Unit) : Query(version)
+
+/** As many methods as [count] allows. */
+abstract class MethodsQuery(version: Int, val count: IntRange, val find: FindMethod.(QueryContext) -> Unit) : Query(version) {
+    init {
+        require(count.first >= 1 && !count.isEmpty()) { "A query must expect at least one result" }
+    }
+}
+
+/** Results of the queries named in @DependsOn, for use in a matcher. */
+interface QueryContext {
+    /** The class name in source form, as DexKit's matchers take it. */
+    fun className(query: ClassQuery): String
+    fun descriptor(query: MethodQuery): String
+    fun descriptor(query: FieldQuery): String
+}

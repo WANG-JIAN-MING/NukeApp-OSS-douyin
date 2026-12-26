@@ -2,91 +2,70 @@ package io.github.nuke.oss.loader.xposed82
 
 import android.os.Process
 import de.robv.android.xposed.IXposedHookLoadPackage
+import de.robv.android.xposed.IXposedHookZygoteInit
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.callbacks.XC_LoadPackage
-import io.github.nuke.oss.common.ProcessEntryGate
-import io.github.nuke.oss.core.*
-import io.github.nuke.oss.hook.api.HookBackend
+import io.github.nuke.oss.backend.xposed82.FrameworkXposed82Driver
 import io.github.nuke.oss.backend.xposed82.Xposed82Backend
-import io.github.nuke.oss.loader.LoaderProfile
+import io.github.nuke.oss.loader.EntryEnv
 import io.github.nuke.oss.loader.LoaderProfiles
-import io.github.nuke.oss.runtime.*
-import java.util.UUID
+import io.github.nuke.oss.runtime.hook.HookBackend
+import io.github.nuke.oss.runtime.loader.EntryArbiter
+import io.github.nuke.oss.runtime.loader.LoaderKind
+import io.github.nuke.oss.runtime.loader.LoaderProfile
+import io.github.nuke.oss.runtime.loader.ModuleArtifact
+import io.github.nuke.oss.runtime.log.Log
 
-// A delivered callback is the availability signal; another API's classes do not prove its entry runs.
-class Xposed82Entry(
-    private val profile: LoaderProfile,
-    private val processIds: () -> Pair<Int, Int>,
-    bootstrapFactory: () -> RuntimeBootstrap,
-    backendFactory: () -> HookBackend,
-    private val logger: Logger,
-    private val claim: () -> Boolean,
-    private val frameworkName: () -> String = ::legacyFrameworkName,
-    private val reportSelf: (ClassLoader, String) -> Unit = LoaderProfiles::reportLegacyFramework,
-    private val bridgeVersion: () -> Int? = ::legacyBridgeVersion,
-) : IXposedHookLoadPackage {
-    constructor() : this(LoaderProfiles.application())
-
-    private constructor(profile: LoaderProfile) : this(
-        profile,
-        { Process.myPid() to Process.myUid() },
-        profile::createBootstrap,
-        { Xposed82Backend.forFramework() },
-        Logger { XposedBridge.log("[NukeApp-OSS] $it") },
-        ProcessEntryGate().let { gate -> { gate.claim("xposed82") } },
+/** XP82 entry, listed in assets/xposed_init. Filters, arbitrates, builds the env, hands over (docs/04 section 6). */
+class Xposed82Entry internal constructor(
+    profile: () -> LoaderProfile,
+    private val pid: () -> Int,
+    private val arbiter: (Int) -> EntryArbiter,
+    private val backend: () -> HookBackend,
+    private val framework: () -> Pair<String, Int>,
+) : IXposedHookZygoteInit, IXposedHookLoadPackage {
+    constructor() : this(
+        LoaderProfiles::application,
+        Process::myPid,
+        { EntryArbiter(LoaderKind.XPOSED82, it) },
+        { Xposed82Backend(FrameworkXposed82Driver()) },
+        { legacyFrameworkName() to 82 },
     )
 
-    private val bootstrap by lazy(bootstrapFactory)
-    private val backend by lazy(backendFactory)
+    private val profile by lazy(profile)
+    private var modulePath: String? = null
     private var attempted = false
 
-    @Synchronized override fun handleLoadPackage(param: XC_LoadPackage.LoadPackageParam) {
-        if (param.packageName == profile.applicationId) {
-            if (param.processName == param.packageName) reportActivation(param.classLoader)
-            return
-        }
-        if (!profile.isTargetProcess(param.packageName, param.processName)) return
-        if (attempted) return
-        if (!claim()) {
-            logger.log("xposed82_skipped entry already claimed")
-            return
-        }
-        // Claim and mark the attempt before constructing anything that can install a Hook or reenter.
+    override fun initZygote(startupParam: IXposedHookZygoteInit.StartupParam) {
+        modulePath = startupParam.modulePath
+    }
+
+    @Synchronized
+    override fun handleLoadPackage(param: XC_LoadPackage.LoadPackageParam) {
+        if (attempted || !param.isFirstApplication) return
+        val profile = profile
+        if (!profile.hostScope.accepts(param.packageName, param.processName)) return
         attempted = true
-        val (pid, uid) = processIds()
-        val event = LoadEvent(
-            process = ProcessIdentity(pid, uid, param.processName, param.packageName),
-            build = BuildIdentity(profile.applicationId, profile.buildId, UUID.randomUUID().toString()),
-            loaderId = "xposed82",
-            stage = LoadStage.HOST_CLASSLOADER_READY,
-            hostClassLoader = param.classLoader,
-            hostPaths = param.appInfo?.let { HostPaths(it.dataDir, it.sourceDir) },
-            framework = FrameworkInfo(frameworkName(), apiVersion = bridgeVersion()),
-        )
-        bootstrap.accept(event, BootstrapServices(backend, logger))
-    }
-
-    // The module's own process is never a host: no entry is claimed and no runtime starts. The framework loading the
-    // module there is reported to the module screen, the way it learns that XP82 is active.
-    private fun reportActivation(classLoader: ClassLoader) {
-        try {
-            reportSelf(classLoader, frameworkName())
-        } catch (error: ReflectiveOperationException) {
-            logger.log("xposed82_status_failed ${error.javaClass.simpleName}")
-        } catch (error: LinkageError) {
-            logger.log("xposed82_status_failed ${error.javaClass.simpleName}")
+        if (!arbiter(pid()).claim()) {
+            Log.i("xposed82 skipped: process already claimed")
+            return
         }
+        val (name, api) = framework()
+        profile.onLoaderReady(
+            EntryEnv(
+                kind = LoaderKind.XPOSED82,
+                frameworkName = name,
+                frameworkApi = api,
+                processName = param.processName,
+                hostClassLoader = param.classLoader,
+                moduleClassLoader = Xposed82Entry::class.java.classLoader!!,
+                artifact = ModuleArtifact(modulePath.orEmpty(), profile.buildId),
+                hooks = backend(),
+            ),
+        )
     }
 }
 
-// The API level of the bridge, which is all the legacy API says about the framework's version.
-private fun legacyBridgeVersion(): Int? = try {
-    XposedBridge.getXposedVersion()
-} catch (_: LinkageError) {
-    null
-}
-
-// LSPosed renames the bridge class when it obfuscates the API; otherwise the bridge's TAG names the implementation.
 private fun legacyFrameworkName(): String {
     val bridge = XposedBridge::class.java
     if (bridge.name != "de.robv.android.xposed.XposedBridge") return "LSPosed"
@@ -99,6 +78,6 @@ private fun legacyFrameworkName(): String {
         tag == null -> "Xposed"
         tag.startsWith("LSPosed") -> "LSPosed"
         tag.startsWith("EdXposed") -> "EdXposed"
-        else -> tag
+        else -> "Xposed"
     }
 }

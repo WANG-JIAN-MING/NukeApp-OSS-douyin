@@ -1,12 +1,18 @@
 package io.github.nuke.oss.backend.xposed82
 
-import io.github.nuke.oss.hook.api.BackendBinding
-import io.github.nuke.oss.hook.api.CallOutcome
+import io.github.nuke.oss.runtime.hook.BackendBinding
+import io.github.nuke.oss.runtime.hook.Outcome
 import java.lang.reflect.Executable
 
-// Test seam for the legacy callback protocol. Framework types stay in FrameworkXposed82Driver.
-interface Xposed82Driver {
-    fun hook(target: Executable, callbacks: Xposed82Callbacks): BackendBinding
+/** One framework call as the classic bridge exposes it. */
+interface Xposed82Invocation {
+    val receiver: Any?
+    var arguments: Array<Any?>
+
+    /** Setting a value in before makes the bridge skip the original. */
+    var outcome: Outcome?
+    fun putState(key: String, value: Any?)
+    fun state(key: String): Any?
 }
 
 interface Xposed82Callbacks {
@@ -14,10 +20,10 @@ interface Xposed82Callbacks {
     fun after(call: Xposed82Invocation)
 }
 
-interface Xposed82Invocation {
-    val receiver: Any?
-    var arguments: Array<Any?>
-    var outcome: CallOutcome?
-    fun putState(key: String, state: Any?)
-    fun state(key: String): Any?
+/** The framework surface the backend needs; replaced by a fake in tests. */
+interface Xposed82Driver {
+    fun hook(target: Executable, callbacks: Xposed82Callbacks): BackendBinding
+    fun invokeOriginal(target: Executable, receiver: Any?, args: Array<Any?>): Any?
+    fun deoptimize(target: Executable): Boolean
+    val canDeoptimize: Boolean
 }

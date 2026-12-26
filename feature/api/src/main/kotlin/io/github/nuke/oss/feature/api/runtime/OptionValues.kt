@@ -1,0 +1,66 @@
+package io.github.nuke.oss.feature.api.runtime
+
+import io.github.nuke.oss.feature.api.BoolOption
+import io.github.nuke.oss.feature.api.EnumOption
+import io.github.nuke.oss.feature.api.IntOption
+import io.github.nuke.oss.feature.api.Option
+import io.github.nuke.oss.feature.api.OptionSpec
+import io.github.nuke.oss.feature.api.StringListOption
+import io.github.nuke.oss.feature.api.StringOption
+
+/** Converts option values between their Kotlin types and the JSON values kept in config.json. */
+object OptionValues {
+    /** The typed value of [json]; throws IllegalArgumentException when [option] does not allow it. */
+    fun parse(option: Option<*>, json: Any?): Any = when (option) {
+        is BoolOption -> requireNotNull(json as? Boolean) { "Expected a boolean" }
+        is IntOption -> {
+            require(json is Int || json is Long) { "Expected an integer" }
+            val value = (json as Number).toLong()
+            require(value in option.range.first.toLong()..option.range.last.toLong()) { "Expected a value in ${option.range}" }
+            value.toInt()
+        }
+        is StringOption -> requireNotNull(json as? String) { "Expected a string" }
+            .also { require(it.length <= option.maxLength) { "Longer than ${option.maxLength} characters" } }
+        is EnumOption<*> -> requireNotNull(option.values.firstOrNull { it.name == json }) {
+            "Expected one of ${option.values.joinToString { it.name }}"
+        }
+        is StringListOption -> {
+            val items = requireNotNull(json as? List<*>) { "Expected a list" }
+            require(items.size <= option.maxItems) { "More than ${option.maxItems} items" }
+            items.map { requireNotNull(it as? String) { "Expected a list of strings" } }
+        }
+    }
+
+    /** The stored value of [option], or its default when none is stored or the stored one is no longer valid. */
+    fun <T> read(option: Option<T>, stored: Map<String, Any?>, key: String): T {
+        val json = stored[key] ?: return option.default
+        return try {
+            @Suppress("UNCHECKED_CAST") // parse returns the option's own value type.
+            parse(option, json) as T
+        } catch (_: IllegalArgumentException) {
+            option.default
+        }
+    }
+
+    fun toJson(option: Option<*>, value: Any?): Any = when (option) {
+        is EnumOption<*> -> (value as Enum<*>).name
+        else -> checkNotNull(value)
+    }
+
+    /** What the settings page needs to render [option]. */
+    fun schema(spec: OptionSpec, option: Option<*>): Map<String, Any?> = buildMap {
+        put("key", spec.key)
+        put("kind", spec.kind.name.lowercase())
+        put("default", toJson(option, option.default))
+        when (option) {
+            is BoolOption -> Unit
+            is IntOption -> {
+                put("min", option.range.first)
+                put("max", option.range.last)
+            }
+            is StringOption -> put("maxLength", option.maxLength)
+            is EnumOption<*> -> put("values", spec.values)
+            is StringListOption -> put("maxItems", option.maxItems)
+        }
+    }
+}

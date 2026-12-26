@@ -1,0 +1,68 @@
+package io.github.nuke.oss.feature.api.runtime
+
+import io.github.nuke.oss.feature.api.Option
+import io.github.nuke.oss.feature.api.OptionKind
+import io.github.nuke.oss.feature.api.OptionSpec
+import io.github.nuke.oss.feature.api.boolOption
+import io.github.nuke.oss.feature.api.enumOption
+import io.github.nuke.oss.feature.api.intOption
+import io.github.nuke.oss.feature.api.stringListOption
+import io.github.nuke.oss.feature.api.stringOption
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class OptionValuesTest {
+    private enum class Mode { ALL, SOME }
+
+    private val bool = boolOption()
+    private val int = intOption(3, 1..10)
+    private val text = stringOption("x", maxLength = 3)
+    private val mode = enumOption(Mode.SOME)
+    private val list = stringListOption(maxItems = 2)
+
+    @Test fun parsesEachKind() {
+        assertEquals(true, OptionValues.parse(bool, true))
+        assertEquals(5, OptionValues.parse(int, 5L))
+        assertEquals("abc", OptionValues.parse(text, "abc"))
+        assertEquals(Mode.ALL, OptionValues.parse(mode, "ALL"))
+        assertEquals(listOf("a"), OptionValues.parse(list, listOf("a")))
+    }
+
+    @Test fun rejectsBadValues() {
+        val bad: List<Pair<Option<*>, Any?>> = listOf(
+            bool to "true", bool to null, int to 11, int to 1.5, int to Long.MAX_VALUE, int to (1L shl 32) + 5,
+            text to "abcd", mode to "NONE", list to listOf("a", "b", "c"), list to listOf("a", 1), list to "a",
+        )
+        for ((option, value) in bad) {
+            assertThrows("$option $value", IllegalArgumentException::class.java) { OptionValues.parse(option, value) }
+        }
+    }
+
+    @Test fun readFallsBackToTheDefault() {
+        assertEquals(3, OptionValues.read(int, emptyMap(), "n"))
+        assertEquals(3, OptionValues.read(int, mapOf("n" to null), "n"))
+        assertEquals(3, OptionValues.read(int, mapOf("n" to 99L), "n"))
+        assertEquals(7, OptionValues.read(int, mapOf("n" to 7L), "n"))
+    }
+
+    @Test fun jsonRoundTrips() {
+        assertEquals("ALL", OptionValues.toJson(mode, Mode.ALL))
+        assertEquals(listOf("a"), OptionValues.toJson(list, listOf("a")))
+        assertEquals(7, OptionValues.toJson(int, 7))
+    }
+
+    @Test fun schemaCarriesLimits() {
+        assertEquals(
+            mapOf("key" to "n", "kind" to "int", "default" to 3, "min" to 1, "max" to 10),
+            OptionValues.schema(OptionSpec("n", OptionKind.INT, emptyList()), int),
+        )
+        assertEquals(3, OptionValues.schema(OptionSpec("t", OptionKind.STRING, emptyList()), text)["maxLength"])
+        val e = OptionValues.schema(OptionSpec("m", OptionKind.ENUM, listOf("ALL", "SOME")), mode)
+        assertEquals("SOME", e["default"])
+        assertEquals(listOf("ALL", "SOME"), e["values"])
+        val l = OptionValues.schema(OptionSpec("l", OptionKind.STRING_LIST, emptyList()), list)
+        assertEquals("string_list", l["kind"])
+        assertEquals(2, l["maxItems"])
+    }
+}

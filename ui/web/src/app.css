@@ -1,0 +1,9 @@
+/* What only this app needs; everything else is NukeUI. */
+#root { position: absolute; top: 0; bottom: 0; left: var(--inset-left, 0); right: var(--inset-right, 0); }
+.logo { display: grid; place-items: center; width: 94px; height: 94px; margin: 16px auto 8px; border-radius: 50%; color: rgb(var(--accent)); background: rgb(var(--accent) / .13); box-shadow: inset 0 0 0 1px rgb(var(--accent) / .28); }
+.steps { padding-left: 20px; color: rgb(var(--text-2)); }
+.steps li { padding: 4px 0; }
+.note { padding: 12px 14px; }
+.nk-list > .note { padding: 0 16px; }
+.license { font-size: 13px; line-height: 19px; color: rgb(var(--text-2)); white-space: pre-line; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.under { padding: 6px 16px 0; font-size: 12px; line-height: 17px; }

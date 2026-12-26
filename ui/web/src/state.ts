@@ -1,0 +1,336 @@
+import { type Bridge, BridgeFailure, endpoint } from "./bridge/client";
+import type { Account, Capability, Diagnostics, Endpoints, Feature, FeatureOption, Insets, Json, Language, McpSettings, McpState, ModuleInfo, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
+import type { StringKey } from "./i18n/keys.gen";
+
+export interface Notice { kind: "info" | "error"; key: StringKey; detail?: string }
+
+export interface AppState {
+  phase: "loading" | "ready" | "failed";
+  error: string;
+  mode: "host" | "standalone";
+  info: ModuleInfo;
+  strings: Record<string, string>;
+  theme: Theme;
+  insets: Partial<Insets>;
+  features: Feature[] | null;
+  diagnostics: Diagnostics | null;
+  settings: Settings | null;
+  queries: Queries | null;
+  capabilities: Capability[] | null;
+  /** Loaded when its page opens. */
+  mcp: McpState | null;
+  /** Null until it is known, or if it cannot be. */
+  account: Account | null;
+  notice: Notice | null;
+}
+
+export const describe = (e: unknown): string =>
+  e instanceof BridgeFailure ? `${e.code}: ${e.message}` : e instanceof Error ? e.message : String(e);
+
+/** Runs [action] at most once at a time; calls meanwhile lead to one more run. */
+function coalesced(action: () => Promise<void>): () => void {
+  let running = false;
+  let again = false;
+  return () => {
+    again = true;
+    if (running) return;
+    running = true;
+    void (async () => {
+      while (again) {
+        again = false;
+        await action();
+      }
+      running = false;
+    })();
+  };
+}
+
+/** The page's state. Changes to a feature show at once, run one after another and end with what is stored. */
+export class Store {
+  private state: AppState = {
+    phase: "loading", error: "", mode: "host", info: { version: "", buildId: "", buildType: "" }, strings: {}, theme: "light",
+    insets: {}, features: null, diagnostics: null, settings: null, queries: null, capabilities: null, mcp: null, account: null, notice: null,
+  };
+  private readonly subscribers = new Set<() => void>();
+  private readonly queues = new Map<string, { tail: Promise<void>; waiting: number }>();
+  private readonly layers: (() => void)[] = [];
+
+  constructor(private readonly bridge: Bridge) {}
+
+  get = (): AppState => this.state;
+
+  subscribe = (f: () => void): (() => void) => {
+    this.subscribers.add(f);
+    return () => void this.subscribers.delete(f);
+  };
+
+  private set(patch: Partial<AppState>) {
+    this.state = { ...this.state, ...patch };
+    this.subscribers.forEach((f) => f());
+  }
+
+  async start(): Promise<void> {
+    this.bridge.on("ui.back", () => this.back());
+    this.bridge.on("ui.themeChanged", (p) => this.set({ theme: (p as { theme: Theme }).theme }));
+    this.bridge.on("ui.insetsChanged", (p) => this.set({ insets: p as Insets }));
+    this.bridge.on("i18n.changed", () => void this.attempt(() => this.loadInit()));
+    this.bridge.on("config.changed", () => void this.attempt(async () => {
+      await Promise.all([this.loadFeatures(), this.loadSettings()]);
+    }));
+    this.bridge.on("queries.changed", coalesced(() => this.attempt(async () => {
+      await this.loadQueries();
+      // Features follow the results only once the scan has ended.
+      if (this.state.queries?.scan.state !== "RUNNING") {
+        await Promise.all([this.loadFeatures(), this.loadDiagnostics(), this.loadCapabilities()]);
+      }
+    })));
+    try {
+      await this.loadInit();
+    } catch (e) {
+      this.set({ phase: "failed", error: describe(e) });
+      return;
+    }
+    if (this.state.mode === "host") await this.reload();
+    this.set({ phase: "ready" });
+  }
+
+  /** Loads each part on its own: diagnostics must open even when another part fails. */
+  async reload(): Promise<void> {
+    await Promise.all([
+      this.attempt(() => this.loadFeatures()), this.attempt(() => this.loadDiagnostics()), this.attempt(() => this.loadSettings()),
+      this.attempt(() => this.loadQueries()), this.attempt(() => this.loadCapabilities()),
+      this.loadAccount(),
+    ]);
+  }
+
+  /** It is only shown, so a failure is not worth a message. */
+  private async loadAccount() {
+    try {
+      this.set({ account: await endpoint(this.bridge, "module.account.get", {}) });
+    } catch {
+      this.set({ account: null });
+    }
+  }
+
+  /** What was clicked moves in any case; this is for the hand, if the user wants it. */
+  vibrate = (toggle: boolean) => {
+    if (this.state.settings?.haptics) this.bridge.tell("ui.haptic", { toggle });
+  };
+
+  private async loadInit() {
+    const { mode, info, strings, theme, insets } = await this.bridge.call("ui.init", {});
+    this.set({ mode, info, strings, theme, insets });
+  }
+
+  private async loadFeatures() {
+    const { features } = await endpoint(this.bridge, "module.features.list", {});
+    this.set({ features: features.map((f) => (this.queues.has(f.id) ? (this.state.features?.find((o) => o.id === f.id) ?? f) : f)) });
+  }
+
+  private async loadDiagnostics() {
+    this.set({ diagnostics: await endpoint(this.bridge, "module.diagnostics.get", {}) });
+  }
+
+  private async loadQueries() {
+    this.set({ queries: await endpoint(this.bridge, "module.queries.get", {}) });
+  }
+
+  private async loadCapabilities() {
+    this.set({ capabilities: (await endpoint(this.bridge, "module.capabilities.list", {})).capabilities });
+  }
+
+  /** Progress and results arrive as "queries.changed". */
+  rescan(): Promise<void> {
+    return this.attempt(async () => void (await endpoint(this.bridge, "module.queries.rescan", {})));
+  }
+
+  private async loadSettings() {
+    this.set({ settings: await endpoint(this.bridge, "module.settings.get", {}) });
+  }
+
+  setEnabled(id: string, enabled: boolean) {
+    this.patch(id, (f) => ({ ...f, enabled }));
+    this.enqueue(id, "module.features.set", { id, enabled });
+  }
+
+  setOption(id: string, key: string, value: Json) {
+    this.patch(id, (f) => ({ ...f, options: f.options.map((o) => (o.key === key ? ({ ...o, value } as FeatureOption) : o)) }));
+    this.enqueue(id, "module.options.set", { id, key, value });
+  }
+
+  private patch(id: string, change: (f: Feature) => Feature) {
+    this.set({ features: this.state.features?.map((f) => (f.id === id ? change(f) : f)) ?? null });
+  }
+
+  private enqueue<E extends "module.features.set" | "module.options.set">(id: string, name: E, input: Endpoints[E][0]) {
+    const queue = this.queues.get(id) ?? { tail: Promise.resolve(), waiting: 0 };
+    this.queues.set(id, queue);
+    queue.waiting++;
+    queue.tail = queue.tail.then(async () => {
+      let stored: Feature | null = null;
+      let error: unknown;
+      try {
+        stored = (await endpoint(this.bridge, name, input)) as Feature;
+      } catch (e) {
+        error = e;
+      }
+      queue.waiting--;
+      // A later change of the same feature is already on screen; its answer settles both.
+      if (queue.waiting === 0) this.queues.delete(id);
+      if (stored) {
+        const settled = stored;
+        if (queue.waiting === 0) this.patch(id, () => settled);
+      } else {
+        this.set({ notice: { kind: "error", key: "web_save_failed", detail: describe(error) } });
+        if (queue.waiting === 0) await this.attempt(() => this.loadFeatures());
+      }
+    });
+  }
+
+  setSettings(change: Partial<Settings>): Promise<void> {
+    return this.attempt(async () => this.set({ settings: await endpoint(this.bridge, "module.settings.set", change) }));
+  }
+
+  setLanguage = (language: Language) => this.setSettings({ language });
+
+  clearFailures(owner: { ownerType: string; ownerId: string } | null): Promise<void> {
+    return this.attempt(async () => {
+      await endpoint(this.bridge, "module.failures.clear", owner ?? {});
+      await Promise.all([this.loadDiagnostics(), this.loadFeatures(), this.loadCapabilities()]);
+    });
+  }
+
+  setSafeMode(on: boolean): Promise<void> {
+    return this.attempt(async () => {
+      await endpoint(this.bridge, "module.safe_mode.set", { on });
+      await this.loadDiagnostics();
+    });
+  }
+
+  async exportConfig(): Promise<string | null> {
+    let text: string | null = null;
+    await this.attempt(async () => void ({ text } = await endpoint(this.bridge, "module.config.export", {})));
+    return text;
+  }
+
+  /** True when the backup was applied. */
+  async importConfig(text: string): Promise<boolean> {
+    let done = false;
+    await this.attempt(async () => {
+      await endpoint(this.bridge, "module.config.import", { text });
+      await Promise.all([this.loadFeatures(), this.loadSettings()]);
+      done = true;
+      this.notify("web_import_done");
+    });
+    return done;
+  }
+
+  async report(): Promise<string | null> {
+    let text: string | null = null;
+    await this.attempt(async () => { text = JSON.stringify(await endpoint(this.bridge, "module.diagnostics.report", {}), null, 2); });
+    return text;
+  }
+
+  async openHost(): Promise<void> {
+    try {
+      await endpoint(this.bridge, "app.open_host", {});
+    } catch (e) {
+      const missing = e instanceof BridgeFailure && e.code === "NOT_FOUND";
+      this.set({ notice: missing ? { kind: "error", key: "web_host_missing" } : { kind: "error", key: "web_action_failed", detail: describe(e) } });
+    }
+  }
+
+  exportApk(): Promise<void> {
+    return this.attempt(async () => { await endpoint(this.bridge, "app.export_apk", {}); });
+  }
+
+  loadMcp(): Promise<void> {
+    return this.attempt(async () => this.set({ mcp: await endpoint(this.bridge, "module.mcp.get", {}) }));
+  }
+
+  setMcp(change: Partial<McpSettings> & { destructive?: string[] }): Promise<void> {
+    return this.attempt(async () => this.set({ mcp: await endpoint(this.bridge, "module.mcp.set", change) }));
+  }
+
+  resetMcp(): Promise<void> {
+    return this.attempt(async () => this.set({ mcp: await endpoint(this.bridge, "module.mcp.reset", {}) }));
+  }
+
+  /** The secret, which nobody can read again; null when the token was not created. */
+  async createToken(spec: TokenSpec): Promise<string | null> {
+    let secret: string | null = null;
+    await this.attempt(async () => void ({ secret } = await endpoint(this.bridge, "module.mcp.tokens.create", spec)));
+    if (secret !== null) await this.loadMcp();
+    return secret;
+  }
+
+  /** Null revokes all. True when it worked. */
+  async revokeToken(id: string | null): Promise<boolean> {
+    let done = false;
+    await this.attempt(async () => {
+      if (id === null) await endpoint(this.bridge, "module.mcp.tokens.revoke_all", {});
+      else await endpoint(this.bridge, "module.mcp.tokens.revoke", { id });
+      done = true;
+    });
+    // Also after a failure: the token no longer works although it could not be deleted.
+    await this.loadMcp();
+    return done;
+  }
+
+  /** True when the data was cleared. */
+  async clearData(): Promise<boolean> {
+    let done = false;
+    await this.attempt(async () => {
+      await endpoint(this.bridge, "module.data.clear", {});
+      done = true;
+      this.notify("web_clear_data_done");
+      await this.reload();
+    });
+    return done;
+  }
+
+  notify(key: StringKey) {
+    this.set({ notice: { kind: "info", key } });
+  }
+
+  dismissNotice = () => this.set({ notice: null });
+
+  /** Runs `action`; a failure becomes a notice. */
+  private async attempt(action: () => Promise<void>): Promise<void> {
+    try {
+      await action();
+    } catch (e) {
+      this.set({ notice: { kind: "error", key: "web_action_failed", detail: describe(e) } });
+    }
+  }
+
+  /** Failures are not announced, so whoever shows them asks. */
+  refreshDiagnostics(): Promise<void> {
+    return this.attempt(() => this.loadDiagnostics());
+  }
+
+  /** Registers something that back closes first. Returns the function that removes it. */
+  pushLayer = (close: () => void): (() => void) => {
+    this.layers.push(close);
+    return () => {
+      const i = this.layers.indexOf(close);
+      if (i >= 0) this.layers.splice(i, 1);
+    };
+  };
+
+  private back() {
+    // The keyboard may be gone while a field still has the focus; leaving the field saves it.
+    if (typeof document !== "undefined") (document.activeElement as HTMLElement | null)?.blur();
+    const layer = this.layers[this.layers.length - 1];
+    if (layer) layer();
+    else this.close();
+  }
+
+  /** Lets changes that are under way reach the storage first, for at most a second. */
+  close = () => {
+    const send = () => void this.bridge.call("ui.close", {}).catch(() => undefined);
+    if (this.queues.size === 0) return send();
+    const saved = Promise.all([...this.queues.values()].map((q) => q.tail));
+    void Promise.race([saved, new Promise((done) => setTimeout(done, 1000))]).then(send);
+  };
+}

@@ -1,0 +1,92 @@
+import { Component, type ReactNode, StrictMode, useEffect, useMemo, useSyncExternalStore } from "react";
+import { createRoot } from "react-dom/client";
+import type { Bridge } from "./bridge/client";
+import { AppContext, useApp } from "./context";
+import { translator } from "./i18n/i18n";
+import { installPress, LayerContext, Page, Pages } from "./nukeui";
+import { About } from "./pages/About";
+import { Category } from "./pages/Category";
+import { Diagnostics } from "./pages/Diagnostics";
+import { Home } from "./pages/Home";
+import { Mcp } from "./pages/Mcp";
+import { Settings } from "./pages/Settings";
+import { Standalone } from "./pages/Standalone";
+import { describe, Store } from "./state";
+import "./app.css";
+
+const PAGES: Record<string, (props: { back(): void }) => ReactNode> = { diagnostics: Diagnostics, mcp: Mcp, settings: Settings, about: About };
+
+function Shell() {
+  const { state } = useApp();
+  if (state.mode === "standalone") return <Standalone />;
+  return (
+    <Pages home={(open) => <Home open={open} />}>
+      {(page, back) => {
+        const Known = PAGES[page];
+        return Known ? <Known back={back} /> : <Category id={page.replace("category:", "")} back={back} />;
+      }}
+    </Pages>
+  );
+}
+
+function Notice() {
+  const { state, store, t } = useApp();
+  const notice = state.notice;
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(store.dismissNotice, notice.kind === "error" ? 6000 : 2500);
+    return () => clearTimeout(timer);
+  }, [notice, store]);
+  if (!notice) return null;
+  return (
+    <div className="nk-toast" role="status">
+      <button type="button" data-press onClick={store.dismissNotice}>
+        {t(notice.key)}
+        {notice.detail && <span className="nk-code">{notice.detail}</span>}
+      </button>
+    </div>
+  );
+}
+
+function Failed({ error }: { error: string }) {
+  const { store, t } = useApp();
+  return <Page title="" back={store.close} backLabel={t("web_close")}><pre className="nk-code">{error}</pre></Page>;
+}
+
+/** A defect in a page shows its error instead of an empty screen. */
+class Boundary extends Component<{ children: ReactNode }, { error: string | null }> {
+  override state = { error: null };
+  static getDerivedStateFromError = (e: unknown) => ({ error: describe(e) });
+  override render() {
+    return this.state.error === null ? this.props.children : <Failed error={this.state.error} />;
+  }
+}
+
+function App({ store }: { store: Store }) {
+  const state = useSyncExternalStore(store.subscribe, store.get);
+  const t = useMemo(() => translator(state.strings), [state.strings]);
+  const context = useMemo(() => ({ state, store, t }), [state, store, t]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = state.theme;
+    for (const side of ["top", "right", "bottom", "left"] as const) root.style.setProperty(`--inset-${side}`, `${state.insets[side] ?? 0}px`);
+    // The keyboard arrives as a bottom inset; keep the field being edited above it.
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.scrollIntoView({ block: "nearest" });
+  }, [state.theme, state.insets]);
+  return (
+    <AppContext value={context}><LayerContext value={store.pushLayer}>
+      {state.phase === "ready" && <Boundary><Shell /></Boundary>}
+      {/* Without ui.init there are no strings, so only the technical text can be shown; back still closes the page. */}
+      {state.phase === "failed" && <Failed error={state.error} />}
+      <Notice />
+    </LayerContext></AppContext>
+  );
+}
+
+export function mount(bridge: Bridge) {
+  const store = new Store(bridge);
+  installPress(document, store.vibrate);
+  createRoot(document.getElementById("root")!).render(<StrictMode><App store={store} /></StrictMode>);
+  void store.start();
+}
