@@ -7,7 +7,7 @@ import io.github.nuke.oss.capability.Size
 @Model
 data class Peer(
     @Doc("Conversation type.") val type: PeerType,
-    @Doc("Douyin's conversation id.") @Size(min = 1, max = 128) val id: String,
+    @Doc("The friend's user id, or the group's conversation id.") @Size(min = 1, max = 128) val id: String,
 )
 
 enum class PeerType { FRIEND, GROUP }

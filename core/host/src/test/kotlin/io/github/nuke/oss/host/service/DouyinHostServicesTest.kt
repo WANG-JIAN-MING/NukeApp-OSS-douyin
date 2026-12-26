@@ -2,6 +2,7 @@ package io.github.nuke.oss.host.service
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 @Suppress("unused") // Read by name.
@@ -29,7 +30,7 @@ class DouyinHostServicesTest {
         fun getCurUser() = user.also { onUser() }
     }
 
-    private fun read(service: Any?) = DouyinHostServices { service }.account()
+    private fun read(service: Any?) = DouyinHostServices({ service }, { null }).account()
 
     @Test fun theAccountWithItsProfile() {
         val service = Service().apply { user!!.avatarMedium = UrlModel(listOf("https://cdn/a")) }
@@ -68,8 +69,36 @@ class DouyinHostServicesTest {
 
     @Test fun anotherDouyinIsNoAnswer() {
         assertNull(read(Any()))
-        assertNull(DouyinHostServices { throw ClassNotFoundException("AccountProxyService") }.account())
-        assertNull(DouyinHostServices { error("Not started") }.account())
+        assertNull(DouyinHostServices({ throw ClassNotFoundException("AccountProxyService") }, { null }).account())
+        assertNull(DouyinHostServices({ error("Not started") }, { null }).account())
+    }
+
+    class Environment(private val uid: Long, private val loggedIn: Boolean = true) {
+        fun isLogin() = loggedIn
+        fun getUid() = uid
+    }
+
+    class Client(private val environment: Environment?) {
+        fun getIIMSdkEnvService() = environment
+    }
+
+    class Manager(val client: Client?) {
+        fun getImSdkClient() = client
+    }
+
+    private fun im(manager: Any?) = DouyinHostServices({ null }, { manager }).im()
+
+    @Test fun theImSession() {
+        val manager = Manager(Client(Environment(9007199254740993)))
+        val session = im(manager)!!
+        assertEquals(ID, session.uid)
+        assertSame(manager.client, session.client)
+    }
+
+    @Test fun noImSession() {
+        for (manager in listOf(null, Any(), Manager(null), Manager(Client(null)), Manager(Client(Environment(5, loggedIn = false))), Manager(Client(Environment(0))))) {
+            assertNull(im(manager))
+        }
     }
 
     private companion object {
