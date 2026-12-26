@@ -141,7 +141,7 @@
     <string name="web_retry">重試</string>
     <string name="web_clear_data">清除模組資料</string>
     <string name="web_clear_data_desc">恢復所有預設設定，並刪除失敗記錄</string>
-    <string name="web_clear_data_confirm">所有功能會關閉，選項和語言恢復預設。此操作無法復原，需要保留時請先匯出設定。</string>
+    <string name="web_clear_data_confirm">功能的開關、選項和語言都會恢復預設。此操作無法復原，需要保留時請先匯出設定。</string>
     <string name="web_clear_data_done">模組資料已清除</string>
     <string name="web_lock_query">目前抖音版本中找不到所需的程式碼，無法使用</string>
     <string name="web_lock_pending">正在等待適配目前抖音版本</string>

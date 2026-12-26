@@ -141,7 +141,7 @@
     <string name="web_retry">重试</string>
     <string name="web_clear_data">清除模块数据</string>
     <string name="web_clear_data_desc">恢复全部默认设置，并删除失败记录</string>
-    <string name="web_clear_data_confirm">所有功能会关闭，选项和语言恢复默认。此操作无法撤销，需要保留时请先导出配置。</string>
+    <string name="web_clear_data_confirm">功能的开关、选项和语言都会恢复默认。此操作无法撤销，需要保留时请先导出配置。</string>
     <string name="web_clear_data_done">模块数据已清除</string>
     <string name="web_lock_query">当前抖音版本中找不到所需的代码，无法使用</string>
     <string name="web_lock_pending">正在等待适配当前抖音版本</string>
