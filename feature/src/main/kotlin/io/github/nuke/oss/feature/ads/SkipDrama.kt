@@ -1,0 +1,26 @@
+package io.github.nuke.oss.feature.ads
+
+import io.github.nuke.oss.feature.api.FeatureEntry
+import io.github.nuke.oss.feature.api.FeatureScope
+import io.github.nuke.oss.feature.api.before
+import io.github.nuke.oss.host.reflect.Members
+import io.github.nuke.oss.query.defs.AdQueries
+import io.github.nuke.oss.runtime.annotation.Category
+import io.github.nuke.oss.runtime.annotation.Feature
+import io.github.nuke.oss.runtime.annotation.Requires
+import io.github.nuke.oss.runtime.hook.arg
+
+/** Takes the ads out of the episodes of short dramas. */
+@Feature(id = "ads.skip_drama", category = Category.ADS, hotToggle = true)
+@Requires(queries = [AdQueries.DramaEpisodes::class])
+object SkipDrama : FeatureEntry {
+    override fun FeatureScope.install() {
+        before(*queries.methods(AdQueries.DramaEpisodes).toTypedArray()) {
+            val episodes = arg<MutableList<Any?>?>(0) ?: return@before
+            // The host keeps the list, so its own one changes, and only if it has to.
+            if (episodes.any(::isAd)) episodes.removeAll(::isAd)
+        }
+    }
+
+    private fun isAd(episode: Any?): Boolean = episode != null && Members.fieldOrNull(episode, "is_ads") == true
+}

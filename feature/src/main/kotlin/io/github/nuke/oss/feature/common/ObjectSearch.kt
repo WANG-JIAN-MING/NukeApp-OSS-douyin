@@ -1,0 +1,53 @@
+package io.github.nuke.oss.feature.common
+
+import java.lang.reflect.Field
+import java.lang.reflect.Modifier
+import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Finds the object of [type] that Douyin has wrapped in objects of its own, whose field names change with every
+ * obfuscation. The way to it is remembered per class of wrapper.
+ */
+internal class ObjectSearch(private val type: Class<*>) {
+    private val paths = ConcurrentHashMap<Class<*>, Optional<List<Field>>>()
+
+    /** [holder] itself if it is one; null when there is none up to [DEPTH] objects deep. */
+    fun find(holder: Any?): Any? {
+        if (holder == null || type.isInstance(holder)) return holder
+        paths[holder.javaClass]?.orElse(null)?.let { path -> follow(holder, path)?.let { return it } }
+        val path = search(holder) ?: return null
+        paths[holder.javaClass] = Optional.of(path)
+        return follow(holder, path)
+    }
+
+    private fun follow(holder: Any, path: List<Field>): Any? =
+        path.fold(holder as Any?) { current, field -> current?.let(field::get) }?.takeIf(type::isInstance)
+
+    private fun search(holder: Any): List<Field>? {
+        var level = listOf(holder to emptyList<Field>())
+        repeat(DEPTH) {
+            val next = ArrayList<Pair<Any, List<Field>>>()
+            for ((owner, path) in level) {
+                for (field in fieldsOf(owner.javaClass)) {
+                    val value = field.get(owner) ?: continue
+                    if (type.isInstance(value)) return path + field
+                    if (!isPlatform(value.javaClass)) next += value to path + field
+                }
+            }
+            level = next
+        }
+        return null
+    }
+
+    private fun fieldsOf(type: Class<*>): List<Field> = generateSequence(type) { it.superclass }.takeWhile { !isPlatform(it) }
+        .flatMap { it.declaredFields.asSequence() }.filter { !Modifier.isStatic(it.modifiers) && !it.type.isPrimitive }
+        .onEach { it.isAccessible = true }.toList()
+
+    private fun isPlatform(type: Class<*>) = PLATFORM.any(type.name::startsWith)
+
+    private companion object {
+        const val DEPTH = 3
+        val PLATFORM = listOf("java.", "android.", "kotlin.")
+    }
+}
