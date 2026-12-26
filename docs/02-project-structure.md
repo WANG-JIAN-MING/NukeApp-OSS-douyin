@@ -85,7 +85,7 @@ NukeApp-OSS/
 | `:i18n` | Android | 全部字符串资源；`Strings` 门面；生成的键名 → 资源 ID 表 | 无 | 无 |
 | `:query` | Android | 查询定义（公开）；DexKit 执行、缓存、结果解析（internal） | core:runtime、core:host | DexKit |
 | `:protocol:codec` | JVM | Protobuf 线格式读写、动态消息、JSON 映射、输入上限 | 无 | 无（`org.json` 为 compileOnly） |
-| `:protocol:transport` | Android | 经抖音的 IM SDK 发送原始请求、关联回包；禁止的命令 | protocol:codec、core:runtime、core:host、query | 无 |
+| `:protocol:transport` | Android | 经抖音的 IM SDK 发送请求、核对回包 | protocol:codec、core:runtime、core:host、query | 无 |
 | `:capability:api` | JVM | 能力与事件契约、共享模型、客户端接口（`client`）、处理器 SPI（`spi`：`Handler`、`Reply`、`HandlerContext`、`EventSink`）、调用方身份、错误码 | core:runtime | 无（`org.json` 为 compileOnly） |
 | `:capability:runtime` | JVM | 客户端实现、拦截器、路由、调度、事件总线、JSON 动态入口 | capability:api、core:runtime | 无 |
 | `:capability:impl` | Android | 能力处理器与事件源 | capability:api、core:runtime、core:host、query、protocol:codec、protocol:transport | 无 |

@@ -1,6 +1,6 @@
 # 05 能力层
 
-> 现状：契约、客户端、拦截器、动态入口与管理端点已实现；对抖音的能力只有 `account.get`（读取当前账号）。消息、会话、火花、视频等能力与全部事件属于第二阶段，本文用它们举例时只是设计。
+> 现状：下面的机制都已实现。对抖音的能力见 [11 节](#11-现有的能力与事件)；`conversation.mark_read`、`feed.like` 等没有列在那里的只是举例。
 
 ## 1. 定义
 
@@ -23,55 +23,41 @@
 ```kotlin
 // :capability:api  io.github.nuke.oss.capability.spec.message
 @CapabilitySpec(
-    id = "message.send",
-    risk = Risk.WRITE,
-    summary = "Send a message to a conversation.",   // 给 LLM 看，英文，不是外显字符串
+    id = "message.send", risk = Risk.WRITE, timeoutMs = 60_000,
+    summary = "Send a text or a picture to a friend or a group. ...",   // 给 LLM 看，英文，不是外显字符串
 )
 object SendMessage : Capability<SendMessage.Request, SendMessage.Response> {
     @Model data class Request(
         @Doc("Target conversation.") val peer: Peer,
-        @Doc("Message elements in order.") @Size(min = 1, max = 32) val elements: List<Element>,
+        val content: Element,
     )
     @Model data class Response(
-        @Doc("Message id assigned by Douyin.") val msgId: String,   // 64 位 ID 用字符串
+        @Doc("Message id assigned by Douyin; null when it did not tell.") val msgId: String?,   // 64 位 ID 用字符串
+        @Doc("...") val codes: List<String>,
     )
 }
 
 // io.github.nuke.oss.capability.spec.conversation
-@CapabilitySpec(id = "conversation.mark_read", risk = Risk.WRITE, summary = "Mark a conversation as read.")
-object MarkConversationRead : Capability<MarkConversationRead.Request, Unit> {
-    @Model data class Request(@Doc("Conversation to mark as read.") val peer: Peer)
-}
-
-// io.github.nuke.oss.capability.spec.feed
-@CapabilitySpec(id = "feed.like", risk = Risk.WRITE, summary = "Like or unlike a video.")
-object LikeFeed : Capability<LikeFeed.Request, LikeFeed.Response> {
-    @Model data class Request(
-        @Doc("Video id.") val videoId: String,
-        val like: Boolean = true,
-    )
-    @Model data class Response(val liked: Boolean)
-}
+@CapabilitySpec(id = "conversation.mark_all_read", risk = Risk.WRITE, summary = "Mark every conversation as read. ...")
+object MarkAllRead : Capability<Unit, Unit>
 
 // 事件
-@EventSpec(id = "message.received", risk = Risk.READ, summary = "A new message arrived.")
+@EventSpec(id = "message.received", risk = Risk.READ, summary = "A new message arrived that is not older than ten minutes.")
 object MessageReceived : Event<MessageReceived.Payload> {
-    @Model data class Payload(val peer: Peer, val senderUid: String, val msgId: String, val time: Long, val elements: List<Element>)
+    @Model data class Payload(val peer: Peer, val senderUid: String, val msgId: String, val time: Long, val content: Element)
 }
 ```
 
 共享模型放在 `io.github.nuke.oss.capability.model`：
 
 ```kotlin
-@Model data class Peer(@Doc("Conversation type.") val type: PeerType, @Doc("Conversation id.") val id: String)
+@Model data class Peer(val type: PeerType, val id: String)   // id 是抖音的会话 ID，好友也是
 enum class PeerType { FRIEND, GROUP }
 
-@Model sealed interface Element {
+@Model sealed interface Element {                            // 抖音的一条消息只有一样内容
     @Variant("text") data class Text(val text: String) : Element
-    @Variant("at") data class At(val uid: String? = null, val all: Boolean = false) : Element
-    @Variant("face") data class Face(val id: Int) : Element
-    @Variant("reply") data class Reply(val msgId: String) : Element
-    @Variant("image") data class Image(val path: String) : Element
+    @Variant("image") data class Image(val path: String? = null, val data: ByteArray? = null, val original: Boolean = false) : Element
+    @Variant("other") data class Other(val kind: Int) : Element   // 只会收到
 }
 ```
 
@@ -273,11 +259,29 @@ interface DynamicCapabilityClient {
 }
 ```
 
-步骤：查找 ID → 进入与类型化调用完全相同的拦截器 → 用生成的编解码器校验并解码（严格，不做隐式类型转换）→ 调度 → 编码响应。被拒绝的调用因此同样进入审计。输入上限：64 KiB、32 层、16384 个节点，拒绝重复键。
+步骤：查找 ID → 进入与类型化调用完全相同的拦截器 → 用生成的编解码器校验并解码（严格，不做隐式类型转换）→ 调度 → 编码响应。被拒绝的调用因此同样进入审计。输入上限：8 MiB、32 层、16384 个节点，拒绝重复键。
 
-## 11. 协议能力
+## 11. 现有的能力与事件
 
-第二阶段加入，见 [08](08-protocol.md)。
+| ID | 风险 | 做什么 |
+|---|---|---|
+| `account.get` | READ | 当前账号的用户 ID、昵称和 `secUid` |
+| `contact.list_friends` | READ | 互相关注的好友：名称、头像、连续聊天天数 |
+| `group.list` | READ | 已加入的群聊 |
+| `message.send` | WRITE | 发文字或图片 |
+| `conversation.mark_all_read` | WRITE | 全部标为已读；抖音不告知结果 |
+| `reward.claim_sparks`、`reward.claim_closeness` | WRITE | 领取火花、宠物亲密度；一次约 40 秒，用 `skip` / `next` 接着领 |
+| `pet.get` | READ | 和好友共养的宠物的喂食状态与食物 |
+| `pet.feed` | WRITE | 喂食一次；付费食物须给出 `foodId` 和最高价格 |
+| `protocol.*` | — | 见 [08](08-protocol.md#5-协议能力) |
+
+| 事件 | 风险 | 说明 |
+|---|---|---|
+| `message.received` | READ，含消息内容 | 别人发来的新消息；早于 10 分钟的不报，因为抖音重新加载旧消息时走同一段代码 |
+
+超时与重试的约定：写操作从不自动重试。请求发出后没有可用的回答时，处理器返回 `TIMEOUT`，表示"可能已经生效"；`NOT_READY`、`INVALID_ARGUMENT`、`NOT_FOUND` 等表示没有发出。领取奖励时，结果不明的计入 `unknown`。
+
+火花与宠物的请求经抖音给内嵌网页用的网络发出（`PageNetwork`），它要等抖音打开过一个这样的页面才会启动；在那之前返回 `NOT_READY`。
 
 ## 12. 命名
 

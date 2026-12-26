@@ -17,7 +17,7 @@
 
 ## 2. 声明
 
-下面的例子用到第二阶段的能力与事件，只说明写法。
+下面的例子只说明写法，其中的能力不一定都有。
 
 ```kotlin
 // :feature  io.github.nuke.oss.feature.chat

@@ -1,6 +1,6 @@
 # 14 概念与写法
 
-这一篇把各层的核心概念和代码写法放在一起，适合第一次读代码，或动手加东西之前看。机制都已在代码里；示例中的消息类能力、事件和协议层属于第二阶段，只用来说明写法。完整的设计理由和细节见各节链接的专题文档。
+这一篇把各层的核心概念和代码写法放在一起，适合第一次读代码，或动手加东西之前看。机制都已在代码里，示例只用来说明写法。完整的设计理由和细节见各节链接的专题文档。
 
 ## 1. 全景
 
@@ -18,7 +18,7 @@
 功能 ──────类型化调用──┐
 处理器 ────类型化调用──┤                                       ┌─ 已知类的成员     
 MCP ───────JSON 调用───┼─→ 拦截器 ─→ 调度器 ─→ 处理器 ─────────┼─ 查询找到的方法
-配置界面 ──JSON 调用───┘   可用性、权限、限流                  └─ 协议层发包（第二阶段）
+配置界面 ──JSON 调用───┘   可用性、权限、限流                  └─ 协议层发包
                                                                       │
 调用方 ←──────────────── CapResult：Ok(响应) 或 Err(CapError) ←───────┘
 ```
@@ -93,16 +93,16 @@ object PlayerQueries {
 契约说明能力叫什么、要什么、给什么，不含任何抖音的类：
 
 ```kotlin
-@CapabilitySpec(id = "message.send", risk = Risk.WRITE, summary = "Send a message to a conversation.")
+@CapabilitySpec(id = "message.send", risk = Risk.WRITE, timeoutMs = 60_000, summary = "Send a text or a picture to a friend or a group.")
 object SendMessage : Capability<SendMessage.Request, SendMessage.Response> {
     @Model
     data class Request(
         @Doc("Target conversation.") val peer: Peer,
-        @Doc("Message elements in order.") @Size(min = 1, max = 32) val elements: List<Element>,
+        val content: Element,
     )
 
     @Model
-    data class Response(@Doc("Message id assigned by Douyin.") val msgId: String)
+    data class Response(@Doc("Message id assigned by Douyin; null when it did not tell.") val msgId: String?)
 }
 ```
 
@@ -127,7 +127,7 @@ internal class GetAccountHandler(private val host: HostServices) : Handler<Unit,
 ### 调用
 
 ```kotlin
-caps.newCall(MarkConversationRead, MarkConversationRead.Request(peer)).enqueue { result ->
+caps.newCall(SendMessage, SendMessage.Request(peer, Element.Text("hi"))).enqueue { result ->
     when (result) {
         is CapResult.Ok -> ...
         is CapResult.Err -> ...   // result.error: CapError

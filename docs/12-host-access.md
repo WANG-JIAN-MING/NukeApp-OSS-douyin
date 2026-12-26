@@ -25,11 +25,12 @@ object AdQueries {
 
 ## 2. 按名读取
 
-`Members` 在对象的实际类里按名字找没有参数的方法或字段，结果按类缓存。只在下面的情况用它：对象由抖音交给模块，它的类名被混淆，成员名没有。例如 `AccountProxyService.userService()` 返回的账号服务。
+`Members` 在对象的实际类里按名字找方法或字段，结果按类缓存：`call(对象, 名字, 参数...)`、`callOrNull`、`fieldOrNull`、`set`。只在下面的情况用它：对象由抖音交给模块，它的类名被混淆，成员名没有。例如 `AccountProxyService.userService()` 返回的账号服务。
 
-## 3. 实现抖音的接口
+## 3. 实现抖音的接口与抽象类
 
-抖音的回调接口用 `java.lang.reflect.Proxy` 实现，接口的类来自查询。处理器必须自己回答 `hashCode`、`equals` 和 `toString`。
+- 接口用 `HostProxy.create(类型) { method, arguments -> ... }`，接口的类来自查询。`hashCode`、`equals` 和 `toString` 它自己回答；返回 `null` 时按返回类型换成 0、`false` 或抖音那一份 `Unit`。
+- 抽象类用 `HostSubclass(父类, 构造器参数, 要覆盖的方法).newInstance(handler, 参数...)`。它在运行时写出一个很小的 DEX（`SubclassDex`），用 `InMemoryDexClassLoader` 以抖音的加载器为父加载。被覆盖的方法只能有对象参数，返回 `void`、`boolean` 或对象。旧版为此带着 dexmaker 库，现在不需要了。
 
 ## 4. ClassLoader
 
@@ -40,7 +41,13 @@ object AdQueries {
 
 ## 5. 宿主服务
 
-`:core:host` 的 `HostServices` 集中提供对抖音运行时对象的访问。只有能力处理器与事件源拿得到它，功能要对抖音做动作就调用能力。目前只有 `account()`：当前账号的用户 ID、昵称与头像网址，未登录时为 null，在主线程上取。其余随第一个使用者加入。
+`:core:host` 的 `HostServices` 集中提供对抖音运行时对象的访问。只有能力处理器与事件源拿得到它，功能要对抖音做动作就调用能力。
+
+| 成员 | 内容 | 线程 |
+|---|---|---|
+| `account()` | 当前账号的用户 ID、昵称、`secUid` 与头像网址，未登录时为 null | 主线程 |
+| `im()` | IM SDK 当前登录的用户 ID 与客户端，未就绪时为 null | 任意 |
+| `folder(name)` | 模块在抖音私有目录里的一个文件夹 | 任意 |
 
 规则：
 
