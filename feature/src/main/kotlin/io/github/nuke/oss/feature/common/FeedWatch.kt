@@ -1,6 +1,7 @@
 package io.github.nuke.oss.feature.common
 
 import io.github.nuke.oss.feature.api.FeatureScope
+import io.github.nuke.oss.feature.api.Pending
 import io.github.nuke.oss.feature.api.after
 import io.github.nuke.oss.feature.api.before
 import io.github.nuke.oss.host.reflect.Members
@@ -54,5 +55,36 @@ internal fun FeatureScope.watchProgress(listener: (id: String?, position: Long, 
     val idFirst = queries.method(PlayerQueries.Progress).parameterTypes[0] == String::class.java
     before(PlayerQueries.Progress) {
         if (idFirst) listener(args[0] as String?, arg(1), arg(2)) else listener(args[2] as String?, arg(0), arg(1))
+    }
+}
+
+/** [change] hears on the main thread that the player starts or stops. Needs [PlayerQueries.Engine]. */
+internal fun FeatureScope.watchEngine(change: (isPlaying: Boolean) -> Unit) {
+    val engine = queries.method(PlayerQueries.Engine).declaringClass
+    fun plain(name: String) = engine.declaredMethods.single { it.name == name && it.parameterCount == 0 && !it.isSynthetic }
+    before(plain("play")) { post { change(true) } }
+    before(plain("pause")) { post { change(false) } }
+}
+
+private const val SETTLE_MS = 150L
+
+/**
+ * The same for what the user does. From one video to the next the player stops and starts within a moment, in any order;
+ * that is no stop.
+ */
+internal fun FeatureScope.watchPlaying(change: (isPlaying: Boolean) -> Unit) {
+    var isFresh = false
+    var fresh: Pending? = null
+    var stop: Pending? = null
+    watchEngine { isPlaying ->
+        stop?.cancel()
+        if (isPlaying) {
+            isFresh = true
+            fresh?.cancel()
+            fresh = post(SETTLE_MS) { isFresh = false }
+            change(true)
+        } else if (!isFresh) {
+            stop = post(SETTLE_MS) { change(false) }
+        }
     }
 }

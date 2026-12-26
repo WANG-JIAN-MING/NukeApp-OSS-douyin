@@ -106,4 +106,28 @@ object FeedQueries {
     /** The bar with the buttons at the right of a video, and the outermost view of a video. */
     object ButtonBar : HostClass("com.ss.android.ugc.aweme.feed.ui.FeedRightScaleView")
     object TouchVideo : HostMethod("com.ss.android.ugc.aweme.ad.feed.VideoViewHolderRootView", "boolean dispatchTouchEvent(android.view.MotionEvent)")
+
+    /** The actions that tell the page of a video which parts to make, bind and show, and a step that uses such a set. */
+    object PartsAction : HostClass("com.ss.android.ugc.aweme.flux.core.data.FluxComponentDataAction")
+    object CreateParts : HostClass("com.ss.android.ugc.aweme.flux.core.data.FluxComponentDataAction\$CreateComponentsData")
+    object BindParts : HostClass("com.ss.android.ugc.aweme.flux.core.data.FluxComponentDataAction\$BindComponentsData")
+    object DisplayParts : HostClass("com.ss.android.ugc.aweme.flux.core.data.FluxComponentDataAction\$DisplayComponentsData")
+    object UseParts : MethodQuery(version = 1, {
+        matcher {
+            paramCount = 2
+            usingStrings("] handleLifecycleEvent: ")
+        }
+    })
+
+    /** What "not interested" in the share panel does, with the Activity and what is shared; and that. */
+    object Dislike : MethodQuery(version = 1, {
+        matcher {
+            paramCount = 2
+            usingEqStrings("is_first_level_not_interesting_action", "dislike_type", "common_interest_follow_card")
+        }
+    })
+    object SharePackage : MethodQuery(version = 1, {
+        matcher { usingEqStrings("ecom_share_track_params", "UrlShorter", "thumb_url_for_share", "sslocal://aweme/detail/") }
+    })
+    object SharePackageBuilder : HostClass("com.ss.android.ugc.aweme.sharer.ui.SharePackage\$Builder")
 }

@@ -10,18 +10,21 @@ internal class VideoFacts(private val video: Any) {
     private val author by part { field(video, "author") }
     private val status by part { field(video, "status") }
     private val file by part { call(video, "getVideo") }
-    private val counts by part { call(video, "getStatistics") }
+    private val counts by part { call(video, "getStatistics") ?: field(video, "statistics") }
 
     val type: Int? get() = number(video, "aweme_type")?.toInt()
     val text: String get() = field(video, "desc") as? String ?: ""
 
     /** Seconds since the epoch. */
-    val createdAt: Long? get() = number(video, "create_time")?.takeIf { it > 0 }
+    val createdAt: Long? get() = (number(video, "create_time") ?: number(video, "createTime"))?.takeIf { it > 0 }
     val durationMs: Long? get() = number(file, "duration") ?: number(video, "duration")
-    val likes: Long? get() = number(counts, "digg_count")
-    val comments: Long? get() = number(counts, "comment_count")
-    val collects: Long? get() = number(counts, "collect_count")
-    val shares: Long? get() = number(counts, "share_count")
+    val likes: Long? get() = count("digg")
+    val comments: Long? get() = count("comment")
+    val collects: Long? get() = count("collect")
+    val shares: Long? get() = count("share")
+
+    /** Where the server thinks that the author is. */
+    val place: String get() = (field(video, "ip_attribution") ?: field(video, "ipAttribution")) as? String ?: ""
 
     val isAd: Boolean
         get() = type == 9001 || field(video, "is_ads") == true || call(video, "getAd") == true || call(video, "getAwemeRawAd") != null ||
@@ -33,6 +36,10 @@ internal class VideoFacts(private val video: Any) {
     val isArticle: Boolean get() = field(video, "article_info") != null
     val isStory: Boolean get() = field(video, "story_interactive_label") in STORY_LABELS
     val isGenerated: Boolean get() = field(field(video, "risk_infos"), "content") in GENERATED_LABELS
+
+    /** Some versions of the model have obfuscated names, but still print the real ones. */
+    private fun count(what: String): Long? =
+        number(counts, "${what}_count") ?: counts?.let { Regex("""\b${what}Count=?(-?\d+)""").find(it.toString())?.groupValues?.get(1)?.toLongOrNull() }
 
     private fun <T> part(read: () -> T): Lazy<T> = lazy(LazyThreadSafetyMode.NONE, read)
     private fun number(owner: Any?, name: String): Long? = (field(owner, name) as? Number)?.toLong()

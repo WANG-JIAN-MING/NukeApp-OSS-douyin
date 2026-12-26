@@ -2,8 +2,11 @@ package io.github.nuke.oss.query.defs
 
 import io.github.nuke.oss.query.HostClass
 import io.github.nuke.oss.query.MethodQuery
+import io.github.nuke.oss.runtime.annotation.DependsOn
 import io.github.nuke.oss.runtime.annotation.QueryGroup
+import java.lang.reflect.Modifier
 import org.luckypray.dexkit.query.enums.UsingType
+import org.luckypray.dexkit.query.matchers.MethodMatcher
 
 /** The page around one video. */
 @QueryGroup("video")
@@ -55,4 +58,59 @@ object VideoQueries {
 
     /** The parent of what sets up the parts of a video's page; it knows the video. */
     object PartPresenter : HostClass("com.ss.android.ugc.aweme.feed.quick.presenter.FeedAsyncPresenter")
+
+    /** Shows the button below a video that shares it at once. */
+    object ShowQuickShare : MethodQuery(version = 1, { matcher { usingEqStrings("FeedGuideShareBtnBizPresenter , ") } })
+
+    /** Holds the author and the text of a video. */
+    object Intro : HostClass("com.ss.android.ugc.aweme.feed.ui.AwemeIntroInfoLayout")
+
+    /** What the parts of a video's page are bound to. */
+    object PartModel : HostClass("com.ss.android.ugc.aweme.feed.model.VideoItemParams")
+
+    /** Writes the time and the place of a video below its text. */
+    object BindTime : MethodQuery(version = 1, { matcher { bindsTime() } })
+
+    /** Whether that is to be seen, as a constant of View. */
+    object TimeVisibility : MethodQuery(version = 1, {
+        matcher {
+            modifiers(Modifier.STATIC)
+            returnType = "int"
+            paramTypes(MODEL)
+            addCaller {
+                declaredClass = "com.ss.android.ugc.aweme.flux.register.leftbottom.FeedBellowDescTimeComponentRegister"
+                returnType = "boolean"
+                paramTypes(MODEL)
+            }
+        }
+    })
+
+    /** Gets the settings for the place, and in those how it is shown; 1 is always. */
+    object PlaceSettings : MethodQuery(version = 1, {
+        matcher {
+            modifiers(Modifier.STATIC)
+            paramCount = 0
+            usingEqStrings("ip_mapping_location_settings")
+            addCaller { bindsTime() }
+        }
+    })
+
+    @DependsOn(PlaceSettings::class)
+    object PlaceMode : MethodQuery(version = 1, { context ->
+        matcher {
+            declaredClass = context.returnTypeOf(PlaceSettings)
+            returnType = "int"
+            paramCount = 0
+            addCaller { bindsTime() }
+        }
+    })
+
+    private const val MODEL = "com.ss.android.ugc.aweme.kiwi.model.QModel"
+
+    private fun MethodMatcher.bindsTime() {
+        name = "onBindSafe"
+        returnType = "void"
+        paramTypes(MODEL)
+        usingEqStrings("IP属地：", "发布时间：") // i18n-ignore: the host's own text
+    }
 }

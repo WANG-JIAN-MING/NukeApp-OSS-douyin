@@ -6,11 +6,12 @@ import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.Pending
 import io.github.nuke.oss.feature.api.after
-import io.github.nuke.oss.feature.api.before
 import io.github.nuke.oss.feature.api.boolOption
 import io.github.nuke.oss.feature.api.enumOption
 import io.github.nuke.oss.feature.api.intOption
+import io.github.nuke.oss.feature.common.AddedViews
 import io.github.nuke.oss.feature.common.activity
+import io.github.nuke.oss.feature.common.watchEngine
 import io.github.nuke.oss.feature.common.watchFeed
 import io.github.nuke.oss.feature.common.watchProgress
 import io.github.nuke.oss.host.reflect.Members
@@ -21,7 +22,6 @@ import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.hook.Outcome
 import java.lang.ref.WeakReference
-import java.lang.reflect.Method
 
 /** Goes on to the next video by itself, in one of two ways; a button over the videos can stop that until Douyin starts again. */
 @Feature(id = "playback.auto_play", category = Category.PLAYBACK)
@@ -108,9 +108,7 @@ object AutoPlay : FeatureEntry {
             }
         }
         next = pager::next
-        val engine = queries.method(PlayerQueries.Engine).declaringClass
-        before(engine.plain("play")) { post { isPlaying = true } }
-        before(engine.plain("pause")) { post { isPlaying = false } }
+        watchEngine { isPlaying = it }
         watchProgress { id, position, length ->
             val left = length - position
             if (way.isOn && length > 0 && left in 0 until END_MS) {
@@ -120,10 +118,9 @@ object AutoPlay : FeatureEntry {
         return way
     }
 
-    private fun Class<*>.plain(name: String): Method = declaredMethods.single { it.name == name && it.parameterCount == 0 && !it.isSynthetic }
-
     private fun FeatureScope.showButton(way: Way) {
         val place = AutoPlaySwitch.Place()
+        val added = AddedViews(this)
         after(*queries.clazz(FeedQueries.ButtonBar).declaredConstructors.filter { !it.isSynthetic }.toTypedArray()) {
             val bar = receiver as? View ?: return@after
             post {
@@ -137,7 +134,7 @@ object AutoPlay : FeatureEntry {
                             made.show(way.isOn)
                         }
                     }
-                    content.addView(made)
+                    added.add(made, content)
                 }
                 switch.show(way.isOn)
                 switch.bars += bar

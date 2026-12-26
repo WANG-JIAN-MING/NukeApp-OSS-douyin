@@ -1,6 +1,7 @@
 package io.github.nuke.oss.query.defs
 
 import io.github.nuke.oss.query.MethodQuery
+import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.runtime.annotation.QueryGroup
 
 /** Pages of users. */
@@ -31,6 +32,20 @@ object ProfileQueries {
         matcher {
             paramTypes("com.ss.android.ugc.aweme.profile.model.User")
             usingStrings("enter_enterprise_homepage", "target_user_origin_follow_status")
+        }
+    })
+
+    /** The cover of a video on somebody's page, by the label in its corner; more than one method names that. */
+    object LabelCover : MethodsQuery(version = 1, count = 1..8, find = {
+        matcher { usingEqStrings("right_bottom_label_token", "right_bottom_label_str") }
+    })
+
+    /** Gives the head of somebody's page its name. */
+    object NameHeader : MethodQuery(version = 1, {
+        matcher {
+            returnType = "java.lang.String"
+            paramCount = 0
+            usingEqStrings("PandaHeader")
         }
     })
 }

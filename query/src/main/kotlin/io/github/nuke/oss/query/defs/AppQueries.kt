@@ -1,5 +1,6 @@
 package io.github.nuke.oss.query.defs
 
+import io.github.nuke.oss.query.HostClass
 import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
@@ -78,4 +79,36 @@ object AppQueries {
             usingStrings("LiveRoomAudienceWidget", "onNewUserCountAdapter  isHidden : ")
         }
     })
+
+    /** Applies the size of the screen again when the main screen is made anew; takes the Resources and a Context in one of two orders. */
+    object ApplyDisplay : MethodQuery(version = 1, {
+        matcher {
+            declaredClass {
+                addMethod {
+                    usingStrings(
+                        "FontModeHotSwitch_landingTabByRecreateMainActivity", "com.ss.android.ugc.aweme.intent.extra.EXTRA_AWEME_PUSH_TAB",
+                        "navigation_notification",
+                    )
+                }
+            }
+            returnType = "void"
+            addAnyOf { paramTypes("android.content.res.Resources", "android.content.Context") }
+            addAnyOf { paramTypes("android.content.Context", "android.content.res.Resources") }
+        }
+    })
+
+    /** Starts Douyin's own timer that closes it: the seconds, the kind of timer, and where it was started. */
+    object StartCloseTimer : MethodQuery(version = 1, {
+        matcher {
+            paramTypes("long", null, "java.lang.String")
+            usingStrings(
+                "startCountDownTask 实验控制功能不生效", // i18n-ignore: the host's own text
+                "startCountDownTask 未拉到配置，定时关闭功能无法启动", // i18n-ignore: the host's own text
+                "startCountDownTask 任务时间无效 ", // i18n-ignore: the host's own text
+            )
+        }
+    })
+
+    /** Writes objects as JSON. */
+    object GsonBuilder : HostClass("com.google.gson.GsonBuilder")
 }
