@@ -35,6 +35,8 @@ class MembersTest {
 
     @Test fun missingMembers() {
         assertEquals("${Child::class.java.name}.none()", assertThrows(NoSuchMethodException::class.java) { Members.call(child, "none") }.message)
+        assertNull(Members.callOrNull(child, "none"))
+        assertEquals("child", Members.callOrNull(child, "id"))
         assertNull(Members.fieldOrNull(child, "none"))
         assertNull(Members.fieldOrNull(child, "open"))
     }

@@ -22,18 +22,25 @@ object Members {
 
     /** Calls [name] without arguments, public or not, inherited or not. Throws what the host's method throws. */
     fun call(owner: Any, name: String): Any? {
-        val method = knownOf(owner.javaClass).methods.getOrPut(name) { Optional.ofNullable(findMethod(owner.javaClass, name)) }
-            .orElseThrow { NoSuchMethodException("${owner.javaClass.name}.$name()") }
-        try {
-            return method.invoke(owner)
-        } catch (e: InvocationTargetException) {
-            throw e.targetException
-        }
+        val method = methodOrNull(owner, name) ?: throw NoSuchMethodException("${owner.javaClass.name}.$name()")
+        return invoke(method, owner)
     }
+
+    /** The same, but null when there is no such method. */
+    fun callOrNull(owner: Any, name: String): Any? = methodOrNull(owner, name)?.let { invoke(it, owner) }
 
     /** The value of the field [name]; null when it is null or there is no such field. */
     fun fieldOrNull(owner: Any, name: String): Any? =
         knownOf(owner.javaClass).fields.getOrPut(name) { Optional.ofNullable(findField(owner.javaClass, name)) }.orElse(null)?.get(owner)
+
+    private fun methodOrNull(owner: Any, name: String): Method? =
+        knownOf(owner.javaClass).methods.getOrPut(name) { Optional.ofNullable(findMethod(owner.javaClass, name)) }.orElse(null)
+
+    private fun invoke(method: Method, owner: Any): Any? = try {
+        method.invoke(owner)
+    } catch (e: InvocationTargetException) {
+        throw e.targetException
+    }
 
     private fun knownOf(type: Class<*>): Known = synchronized(known) { known.getOrPut(type, ::Known) }
 

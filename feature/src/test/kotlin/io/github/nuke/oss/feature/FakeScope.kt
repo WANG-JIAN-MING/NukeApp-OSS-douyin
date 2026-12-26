@@ -1,0 +1,119 @@
+package io.github.nuke.oss.feature
+
+import io.github.nuke.oss.capability.Capability
+import io.github.nuke.oss.capability.Event
+import io.github.nuke.oss.capability.client.Call
+import io.github.nuke.oss.capability.client.CallOptions
+import io.github.nuke.oss.capability.client.CapResult
+import io.github.nuke.oss.capability.client.CapabilityClient
+import io.github.nuke.oss.capability.client.EventSubscription
+import io.github.nuke.oss.feature.api.FeatureConfig
+import io.github.nuke.oss.feature.api.FeatureEntry
+import io.github.nuke.oss.feature.api.FeatureEvents
+import io.github.nuke.oss.feature.api.FeatureScope
+import io.github.nuke.oss.feature.api.Option
+import io.github.nuke.oss.query.ClassQuery
+import io.github.nuke.oss.query.FieldQuery
+import io.github.nuke.oss.query.SingleMethodQuery
+import io.github.nuke.oss.query.MethodsQuery
+import io.github.nuke.oss.query.Query
+import io.github.nuke.oss.query.QueryResults
+import io.github.nuke.oss.runtime.hook.BackendBinding
+import io.github.nuke.oss.runtime.hook.BackendCallbacks
+import io.github.nuke.oss.runtime.hook.BackendFrame
+import io.github.nuke.oss.runtime.hook.HookBackend
+import io.github.nuke.oss.runtime.hook.HookCapability
+import io.github.nuke.oss.runtime.hook.HookDispatcher
+import io.github.nuke.oss.runtime.hook.HookService
+import io.github.nuke.oss.runtime.hook.Outcome
+import io.github.nuke.oss.runtime.hook.RemovalCapability
+import java.lang.reflect.Constructor
+import java.lang.reflect.Executable
+import java.lang.reflect.Field
+import java.lang.reflect.Method
+
+/** Runs a feature's Hooks through the real dispatcher; [methods] and [lists] are the results of its queries. */
+class FakeScope(
+    private val methods: Map<SingleMethodQuery, Method> = emptyMap(),
+    private val lists: Map<MethodsQuery, List<Method>> = emptyMap(),
+) : FeatureScope {
+    class PendingCall(val capability: Capability<*, *>, val request: Any, val callback: (CapResult<Any>) -> Unit)
+
+    val values = HashMap<Option<*>, Any>()
+    val calls = ArrayList<PendingCall>()
+
+    /** What Hook callbacks threw; the dispatcher keeps it from the caller. */
+    val failures = ArrayList<Throwable>()
+    private val listeners = ArrayList<Pair<Event<*>, (Any) -> Unit>>()
+    private val attached = HashMap<Executable, BackendCallbacks>()
+
+    override val hooks: HookService = HookDispatcher(
+        object : HookBackend {
+            override val id = "fake"
+            override val removal = RemovalCapability.PHYSICAL
+            override fun supports(capability: HookCapability) = true
+            override fun attach(target: Executable, callbacks: BackendCallbacks): BackendBinding {
+                attached[target] = callbacks
+                return BackendBinding { attached.remove(target) }
+            }
+            override fun invokeOriginal(target: Executable, receiver: Any?, args: Array<Any?>): Any? = throw UnsupportedOperationException()
+            override fun deoptimize(target: Executable) = false
+        },
+    ) { failures += it.error }.serviceFor("test")
+
+    override val config: FeatureConfig = object : FeatureConfig {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T> get(option: Option<T>): T = values[option] as T? ?: option.default
+        override fun onChange(action: () -> Unit) = Unit
+    }
+
+    override val queries: QueryResults = object : QueryResults {
+        override fun isAvailable(query: Query) = query in methods || query in lists
+        override fun clazz(query: ClassQuery): Class<*> = throw UnsupportedOperationException()
+        override fun method(query: SingleMethodQuery): Method = methods.getValue(query)
+        override fun constructor(query: SingleMethodQuery): Constructor<*> = throw UnsupportedOperationException()
+        override fun field(query: FieldQuery): Field = throw UnsupportedOperationException()
+        override fun methods(query: MethodsQuery): List<Method> = lists.getValue(query)
+    }
+
+    override val caps: CapabilityClient = object : CapabilityClient {
+        override fun <Q : Any, R : Any> newCall(capability: Capability<Q, R>, request: Q, options: CallOptions): Call<R> = object : Call<R> {
+            override fun execute(): CapResult<R> = throw UnsupportedOperationException()
+
+            @Suppress("UNCHECKED_CAST")
+            override fun enqueue(callback: (CapResult<R>) -> Unit) {
+                calls += PendingCall(capability, request, callback as (CapResult<Any>) -> Unit)
+            }
+            override fun cancel() = Unit
+        }
+        override fun <E : Any> subscribe(event: Event<E>, listener: (E) -> Unit): EventSubscription = throw UnsupportedOperationException()
+    }
+
+    override val events: FeatureEvents = object : FeatureEvents {
+        @Suppress("UNCHECKED_CAST")
+        override fun <E : Any> subscribe(event: Event<E>, listener: (E) -> Unit): EventSubscription {
+            listeners += event to (listener as (Any) -> Unit)
+            return EventSubscription {}
+        }
+    }
+
+    override fun isAvailable(capability: Capability<*, *>) = true
+    override fun isAvailable(event: Event<*>) = true
+    override fun onClose(action: () -> Unit) = Unit
+
+    fun install(entry: FeatureEntry): FakeScope = apply { with(entry) { this@FakeScope.install() } }
+
+    fun <E : Any> publish(event: Event<E>, payload: E) = listeners.filter { it.first === event }.forEach { it.second(payload) }
+
+    /** What a call of [target] returns when the host's own method answers [original]; throws what the caller would see. */
+    fun call(target: Method, vararg args: Any?, receiver: Any? = null, original: (Array<Any?>) -> Any? = { null }): Any? {
+        val run = { arguments: Array<Any?> -> Outcome.Returned(original(arguments)) }
+        val callbacks = attached[target] ?: return original(arrayOf(*args))
+        val outcome = callbacks.around(BackendFrame(target, receiver, arrayOf(*args)), run)
+        failures.firstOrNull()?.let { throw AssertionError("A Hook failed", it) }
+        return when (outcome) {
+            is Outcome.Returned -> outcome.value
+            is Outcome.Thrown -> throw outcome.error
+        }
+    }
+}

@@ -5,6 +5,9 @@ plugins {
 
 android {
     namespace = "io.github.nuke.oss.feature"
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
