@@ -2,6 +2,7 @@ package io.github.nuke.oss.capability.impl.message
 
 import io.github.nuke.oss.capability.CapabilityHandler
 import io.github.nuke.oss.capability.client.ErrorCode
+import io.github.nuke.oss.capability.impl.contact.ContactReader
 import io.github.nuke.oss.capability.impl.notReady
 import io.github.nuke.oss.capability.model.Conversations
 import io.github.nuke.oss.capability.model.Element
@@ -13,6 +14,7 @@ import io.github.nuke.oss.capability.spi.HandlerContext
 import io.github.nuke.oss.capability.spi.Reply
 import io.github.nuke.oss.host.service.HostServices
 import io.github.nuke.oss.query.QueryResults
+import io.github.nuke.oss.query.defs.ContactQueries
 import io.github.nuke.oss.query.defs.MessageQueries
 import io.github.nuke.oss.query.defs.UploadQueries
 import io.github.nuke.oss.runtime.annotation.Optional
@@ -23,6 +25,7 @@ import io.github.nuke.oss.runtime.annotation.Requires
     queries = [
         MessageQueries.NewSender::class, MessageQueries.SetContent::class, MessageQueries.SetUser::class, MessageQueries.Send::class,
         MessageQueries.SenderTask::class, MessageQueries.TaskConversation::class, MessageQueries.NewText::class,
+        ContactQueries.ImService::class, ContactQueries.Friends::class, ContactQueries.SingleConversationId::class, ContactQueries.ConversationModel::class,
     ],
 )
 @Optional(
@@ -34,6 +37,7 @@ import io.github.nuke.oss.runtime.annotation.Requires
 internal class SendMessageHandler(private val host: HostServices, queries: QueryResults) : Handler<SendMessage.Request, SendMessage.Response> {
     private val sender = ChatSender(queries)
     private val uploader = PictureUploader(queries)
+    private val contacts = ContactReader(queries)
     private var pictures: () -> OutgoingPictures = { OutgoingPictures(host.folder("outgoing")) }
 
     /** For tests, which have other folders. */
@@ -44,6 +48,8 @@ internal class SendMessageHandler(private val host: HostServices, queries: Query
     override fun handle(ctx: HandlerContext, request: SendMessage.Request, reply: Reply<SendMessage.Response>) {
         val account = host.im()?.uid ?: return reply.notReady()
         val address = address(request.peer, account) ?: return reply.err(ErrorCode.INVALID_ARGUMENT, "The peer is no conversation of this account; take it from the list of friends or groups")
+        // An id may be made up, or come from a message that wants to mislead whoever read it.
+        if (!(isKnown(address, account) ?: return reply.notReady())) return reply.err(ErrorCode.NOT_FOUND, "The user has no such friend or group")
         when (val content = request.content) {
             is Element.Text -> send(ctx, account, address, sender.text(content.text), reply)
             is Element.Image -> {
@@ -69,6 +75,12 @@ internal class SendMessageHandler(private val host: HostServices, queries: Query
     private fun address(peer: Peer, account: String): Address? = when (peer.type) {
         PeerType.FRIEND -> Conversations.friendOf(peer.id, account)?.let(Address::User)
         PeerType.GROUP -> peer.id.takeIf(Conversations::isGroup)?.let(Address::Conversation)
+    }
+
+    /** Null while the contacts are not loaded. */
+    private fun isKnown(address: Address, account: String): Boolean? = when (address) {
+        is Address.User -> contacts.friends()?.any { it.uid == address.uid }
+        is Address.Conversation -> contacts.groups(account)?.any { it.conversationId == address.id }
     }
 
     private fun send(ctx: HandlerContext, account: String, address: Address, content: Any, reply: Reply<SendMessage.Response>) {

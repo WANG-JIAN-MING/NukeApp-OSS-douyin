@@ -8,6 +8,9 @@ import io.github.nuke.oss.query.defs.ContactQueries
 class FakeChats(vararg val friends: Pair<String, Int>) {
     val loaded = friends.map { (uid, _) -> Conversation("0:1:5:$uid", uid.toLong() * 100) }.toMutableList()
     val stored = mutableListOf<Conversation>()
+
+    /** Ids that the database never answers for. */
+    val silent = mutableSetOf<String>()
     var marked = 0
     var uid = 5L
 
@@ -23,11 +26,15 @@ class FakeChats(vararg val friends: Pair<String, Int>) {
         ContactQueries.StreakDays to methodOf(Streak::class.java, "days"),
     )
 
-    class Conversation(private val id: String, private val short: Long, private val single: Boolean = true, private val deleted: Int = 0) {
+    class Conversation(private val id: String, private val short: Long, private val single: Boolean = true, private val deleted: Int = 0, private val member: Boolean = true) {
         fun getConversationId() = id
         fun getConversationShortId() = short
         fun getConversationType() = 1
         fun isSingleChat() = single
+        fun isGroupChat() = !single
+        fun isMember() = member
+        fun isDissolved() = false
+        fun getCoreInfo(): Any? = null
         fun getDeleted() = deleted
     }
 
@@ -60,8 +67,10 @@ class FakeChats(vararg val friends: Pair<String, Int>) {
     class Model {
         fun getUid() = current.uid
         fun getAllConversationSync() = current.loaded
+        fun getGroupConversationList(a: Long, b: Long, c: Long, d: Int, e: Int, f: Boolean) = emptyList<Conversation>()
         fun getConversation(id: String) = current.loaded.firstOrNull { it.getConversationId() == id }
         fun getConversationAsync(id: String, listener: Listener) {
+            if (id in current.silent) return
             val found = current.stored.firstOrNull { it.getConversationId() == id }
             if (found == null) listener.onFailure(null) else listener.onSuccess(found)
         }

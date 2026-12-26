@@ -38,22 +38,23 @@ internal abstract class ClaimHandler(private val host: HostServices, queries: Qu
         try {
             val friends = (contacts.friends() ?: return reply.notReady())
                 .filter { it.uid != account && (it.streakDays ?: 0) > 0 && (request.peer == null || it.conversationId == request.peer!!.id) }.map { it.conversationId }.sorted()
-            val found = find(account, friends) ?: return reply.notReady()
-            val run = ClaimRun(source(account), BUDGET_MS, { System.nanoTime() / 1_000_000 }) { !ctx.isCanceled && host.im()?.uid == account }
-            reply.ok(run.run(found, request.skip))
+            val find = finder(account) ?: return reply.notReady()
+            val run = ClaimRun(source(account), find, BUDGET_MS, { System.nanoTime() / 1_000_000 }) { !ctx.isCanceled && host.im()?.uid == account }
+            reply.ok(run.run(friends, request.skip))
         } finally {
             RUNNING.set(false)
         }
     }
 
-    protected abstract fun find(account: String, friends: List<String>): List<PrivateChat>?
+    /** Finds a conversation by its id; null while there is no list of them. */
+    protected abstract fun finder(account: String): ((id: String) -> PrivateChat?)?
     protected abstract fun source(account: String): RewardSource
 
     private companion object {
         val RUNNING = AtomicBoolean()
 
         /** Leaves time for the last conversation before a MCP client gives up after a minute. */
-        const val BUDGET_MS = 40_000L
+        const val BUDGET_MS = 35_000L
     }
 }
 
@@ -66,9 +67,9 @@ internal abstract class ClaimHandler(private val host: HostServices, queries: Qu
 )
 internal class ClaimSparksHandler(host: HostServices, queries: QueryResults) : ClaimHandler(host, queries) {
     /** Only what is loaded, as those are the conversations that are in use. */
-    override fun find(account: String, friends: List<String>): List<PrivateChat>? {
+    override fun finder(account: String): ((String) -> PrivateChat?)? {
         val loaded = chats.loaded(account)?.associateBy { it.id } ?: return null
-        return friends.mapNotNull(loaded::get)
+        return loaded::get
     }
 
     override fun source(account: String) = SparkRewards(network)
@@ -84,6 +85,6 @@ internal class ClaimSparksHandler(host: HostServices, queries: QueryResults) : C
     ],
 )
 internal class ClaimClosenessHandler(host: HostServices, queries: QueryResults) : ClaimHandler(host, queries) {
-    override fun find(account: String, friends: List<String>): List<PrivateChat> = friends.mapNotNull { chats.find(account, it) }
+    override fun finder(account: String): (String) -> PrivateChat? = { chats.find(account, it) }
     override fun source(account: String) = ClosenessRewards(PetApi(network), account)
 }

@@ -8,12 +8,15 @@ import java.util.concurrent.TimeUnit
 /** A conversation with one friend, as the server names it. */
 internal class PrivateChat(val id: String, val shortId: String, val type: Int)
 
+/** Douyin did not say in time whether there is such a conversation. */
+internal class LookupException : Exception("Douyin's list of conversations did not answer")
+
 /** Finds conversations with friends in [contacts]' list. */
 internal class ChatLookup(private val contacts: ContactReader, private val timeoutMs: Long = 5_000) {
     /** Those that Douyin has in memory; null while there is no list for [account]. */
     fun loaded(account: String): List<PrivateChat>? = contacts.loaded(contacts.model(account) ?: return null)?.mapNotNull { it?.let(::privateChat) }
 
-    /** Looks in the database too, and waits for it. Null when there is no such conversation. */
+    /** Looks in the database too, and waits for it. Null when there is no such conversation. May throw [LookupException]. */
     fun find(account: String, id: String): PrivateChat? {
         val model = contacts.model(account) ?: return null
         val conversation = Members.call(model, "getConversation", id) ?: stored(model, id) ?: return null
@@ -28,7 +31,7 @@ internal class ChatLookup(private val contacts: ContactReader, private val timeo
             null
         }
         Members.call(model, "getConversationAsync", id, listener)
-        return answers.poll(timeoutMs, TimeUnit.MILLISECONDS)?.firstOrNull()
+        return (answers.poll(timeoutMs, TimeUnit.MILLISECONDS) ?: throw LookupException()).firstOrNull()
     }
 
     private fun privateChat(conversation: Any): PrivateChat? {

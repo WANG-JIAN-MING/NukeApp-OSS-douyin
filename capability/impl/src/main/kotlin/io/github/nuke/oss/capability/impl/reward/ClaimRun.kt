@@ -1,5 +1,6 @@
 package io.github.nuke.oss.capability.impl.reward
 
+import io.github.nuke.oss.capability.impl.contact.LookupException
 import io.github.nuke.oss.capability.impl.contact.PrivateChat
 import io.github.nuke.oss.capability.impl.network.NetworkException
 import io.github.nuke.oss.capability.model.ClaimReport
@@ -22,7 +23,14 @@ internal interface RewardSource {
 }
 
 /** Claims rewards one after the other. Nothing is ever claimed again without reading first that it is still there. */
-internal class ClaimRun(private val source: RewardSource, private val budgetMs: Long, private val now: () -> Long, private val mayGoOn: () -> Boolean) {
+internal class ClaimRun(
+    private val source: RewardSource,
+    /** The conversation with an id, or null when there is none; may block and throw anything. */
+    private val find: (id: String) -> PrivateChat?,
+    private val budgetMs: Long,
+    private val now: () -> Long,
+    private val mayGoOn: () -> Boolean,
+) {
     private var scanned = 0
     private var claimed = 0
     private var already = 0
@@ -31,17 +39,19 @@ internal class ClaimRun(private val source: RewardSource, private val budgetMs: 
     private var unavailable = 0
     private val details = ArrayList<String>()
 
-    fun run(chats: List<PrivateChat>, skip: Int): ClaimReport {
+    /** Goes through the conversations [ids]. */
+    fun run(ids: List<String>, skip: Int): ClaimReport {
         val end = now() + budgetMs
-        var reached = minOf(skip, chats.size)
-        while (reached < chats.size && now() < end) {
+        var reached = minOf(skip, ids.size)
+        while (reached < ids.size && now() < end) {
             if (!mayGoOn()) {
                 details.add(0, STOPPED)
                 break
             }
-            if (!claimAll(chats[reached++])) break
+            val chat = attempt { find(ids[reached++]) ?: throw RewardException("There is no such conversation") } ?: continue
+            if (!claimAll(chat)) break
         }
-        return ClaimReport(chats.size, reached.takeIf { it < chats.size }, scanned, claimed, already, failed, unknown, unavailable, details.take(MAX_DETAILS))
+        return ClaimReport(ids.size, reached.takeIf { it < ids.size }, scanned, claimed, already, failed, unknown, unavailable, details.take(MAX_DETAILS))
     }
 
     /** False when the run has to end. */
@@ -78,8 +88,11 @@ internal class ClaimRun(private val source: RewardSource, private val budgetMs: 
         return true
     }
 
-    private fun read(chat: PrivateChat): List<Reward>? = try {
-        source.read(chat)
+    private fun read(chat: PrivateChat): List<Reward>? = attempt { source.read(chat) }
+
+    /** Null when the rewards of a conversation are out of reach. */
+    private inline fun <T> attempt(action: () -> T): T? = try {
+        action()
     } catch (e: Exception) {
         unavailable++
         details += describe(e)
@@ -87,7 +100,7 @@ internal class ClaimRun(private val source: RewardSource, private val budgetMs: 
     }
 
     /** Messages of Douyin's own exceptions may hold anything. */
-    private fun describe(e: Exception): String = if (e is NetworkException || e is RewardException) e.message!! else e.javaClass.name
+    private fun describe(e: Exception): String = if (e is NetworkException || e is RewardException || e is LookupException) e.message!! else e.javaClass.name
 
     private companion object {
         const val STOPPED = "The call ended or the account changed before the last conversation"

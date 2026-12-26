@@ -268,11 +268,11 @@ interface DynamicCapabilityClient {
 | `account.get` | READ | 当前账号的用户 ID、昵称和 `secUid` |
 | `contact.list_friends` | READ | 互相关注的好友：名称、头像、连续聊天天数 |
 | `group.list` | READ | 已加入的群聊 |
-| `message.send` | WRITE | 发文字或图片 |
+| `message.send` | WRITE | 发文字或图片；只发给当前账号的好友和所在的群，其他 ID 返回 `NOT_FOUND` |
 | `conversation.mark_all_read` | WRITE | 全部标为已读；抖音不告知结果 |
 | `reward.claim_sparks`、`reward.claim_closeness` | WRITE | 领取火花、宠物亲密度；一次约 40 秒，用 `skip` / `next` 接着领 |
 | `pet.get` | READ | 和好友共养的宠物的喂食状态与食物 |
-| `pet.feed` | WRITE | 喂食一次；付费食物须给出 `foodId` 和最高价格 |
+| `pet.feed` | WRITE | 喂食一次；付费食物须给出 `foodId` 和最高价格。结果不明时返回 `TIMEOUT`，十分钟内不会在同一 `cycle` 再喂 |
 | `protocol.*` | — | 见 [08](08-protocol.md#5-协议能力) |
 
 | 事件 | 风险 | 说明 |

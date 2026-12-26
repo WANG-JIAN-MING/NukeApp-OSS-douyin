@@ -61,8 +61,10 @@ class PetHandlersTest {
     private fun get(uid: String = "7") = RecordingReply<GetPet.Response>()
         .also { GetPetHandler(host, FakeQueries(chats.queries + network.queries)).handle(context, GetPet.Request(Peer(PeerType.FRIEND, "0:1:5:$uid")), it) }
 
+    private var time = 0L
+    private val feeder by lazy { FeedPetHandler(host, FakeQueries(chats.queries + network.queries), FeedPetHandler.Uncertain { time }) }
     private fun feed(cycle: String = get().value!!.cycle, food: String? = null, maxPrice: Long = 0) = RecordingReply<FeedPet.Response>()
-        .also { FeedPetHandler(host, FakeQueries(chats.queries + network.queries)).handle(context, FeedPet.Request(Peer(PeerType.FRIEND, "0:1:5:7"), cycle, food, maxPrice), it) }
+        .also { feeder.handle(context, FeedPet.Request(Peer(PeerType.FRIEND, "0:1:5:7"), cycle, food, maxPrice), it) }
 
     @Test fun whatThePetHas() {
         val pet = get().value!!
@@ -146,10 +148,67 @@ class PetHandlersTest {
     }
 
     @Test fun whetherAFeedingMayHaveWorked() {
-        for ((answer, reply) in listOf(500 to "TIMEOUT false", IOException() to "TIMEOUT false", "{}" to "TIMEOUT false", """{"code":300001}""" to "rejected 300001 Douyin refused the feeding")) {
+        val refusals = listOf(102104, 300001, 300002, 300003, 994008, 996001).map { """{"code":$it}""" to "rejected $it Douyin refused the feeding" }
+        for ((answer, reply) in refusals + listOf(500, IOException(), "{}", """{"code":1}""", """{"code":-1}""").map { it to "TIMEOUT false" }) {
             feeding = { answer }
+            time += FeedPetHandler.UNCERTAIN_MS
             assertEquals("$answer", listOf(reply), feed().log)
         }
+    }
+
+    @Test fun anUncertainFeedingIsNotRepeatedAtOnce() {
+        for (answer in listOf<Any>(500, """{"code":0}""")) {
+            feedings.size.let { before ->
+                feeding = { answer }
+                val cycle = get().value!!.cycle
+                feed(cycle)
+                assertEquals("it may show any moment", listOf("NOT_READY true"), feed(cycle).log)
+                assertEquals(before + 1, feedings.size)
+            }
+            time += FeedPetHandler.UNCERTAIN_MS
+        }
+        feeding = { """{"code":300001}""" }
+        feed()
+        assertEquals("a refusal is certain", "rejected 300001 Douyin refused the feeding", feed().log.single())
+    }
+
+    @Test fun oneFeedingAtATime() {
+        var second: List<String>? = null
+        val cycle = get().value!!.cycle
+        val answer = network.answer
+        network.answer = { path, body ->
+            // Both would see a hungry pet.
+            if (second == null) {
+                second = emptyList()
+                second = thread { feed(cycle) }
+            }
+            answer(path, body)
+        }
+        assertEquals(true, feed(cycle).value!!.confirmed)
+        assertEquals(listOf("NOT_READY true") to 1, second to feedings.size)
+        fed = null
+        feeding = {
+            fed = Triple(1, NOW, NOW + 100)
+            state()
+        }
+        val hungry = get().value!!.cycle
+        time += FeedPetHandler.UNCERTAIN_MS
+        assertEquals(true, feed(hungry).value!!.confirmed)
+        fed = null
+        assertEquals("the same cycle as the day before", true, feed(hungry).value!!.confirmed)
+    }
+
+    /** Runs [work] on another thread, as another client's call does. */
+    private fun thread(work: () -> RecordingReply<*>): List<String> {
+        lateinit var log: List<String>
+        Thread { log = work().log }.apply { start(); join() }
+        return log
+    }
+
+    @Test fun aConversationThatIsNotFoundInTime() {
+        chats.loaded.clear()
+        chats.silent += "0:1:5:7"
+        assertEquals(listOf("NOT_READY true"), get().log)
     }
 
     @Test fun notForAnotherAccountNorAfterTheEnd() {

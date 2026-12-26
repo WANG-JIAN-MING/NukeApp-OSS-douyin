@@ -5,6 +5,7 @@ import io.github.nuke.oss.capability.client.CapResult
 import io.github.nuke.oss.capability.client.ErrorCode
 import io.github.nuke.oss.capability.impl.contact.ChatLookup
 import io.github.nuke.oss.capability.impl.contact.ContactReader
+import io.github.nuke.oss.capability.impl.contact.LookupException
 import io.github.nuke.oss.capability.impl.network.NetworkException
 import io.github.nuke.oss.capability.impl.network.PageNetwork
 import io.github.nuke.oss.capability.impl.network.PetApi
@@ -22,6 +23,7 @@ import io.github.nuke.oss.query.QueryResults
 import io.github.nuke.oss.query.defs.ContactQueries
 import io.github.nuke.oss.query.defs.NetworkQueries
 import io.github.nuke.oss.runtime.annotation.Requires
+import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 
 /** The pet that [account] shares with one friend. */
@@ -51,7 +53,11 @@ internal abstract class PetHandler<Q : Any, R : Any>(protected val host: HostSer
         }
         val secUid = account.secUid ?: return reply.notReady().let { null }
         if (!network.isStarted) return reply.err(ErrorCode.NOT_READY, PageNetwork.NOT_STARTED).let { null }
-        val chat = chats.find(account.uid, peer.id) ?: return reply.err(ErrorCode.NOT_FOUND, "There is no such conversation with a friend").let { null }
+        val chat = try {
+            chats.find(account.uid, peer.id)
+        } catch (e: LookupException) {
+            return reply.err(ErrorCode.NOT_READY, e.message!!, retryable = true).let { null }
+        } ?: return reply.err(ErrorCode.NOT_FOUND, "There is no such conversation with a friend").let { null }
         return Pet(PetApi(network), account.uid, secUid, chat.shortId)
     }
 
@@ -99,7 +105,7 @@ internal class GetPetHandler(host: HostServices, queries: QueryResults) : PetHan
     }
 }
 
-/** Sends at most one feeding. Whoever calls again after a TIMEOUT has to look at the pet first. */
+/** Sends at most one feeding. Whoever calls again after a TIMEOUT has to look at the pet first, and wait until it shows what happened. */
 @CapabilityHandler(FeedPet::class)
 @Requires(
     queries = [
@@ -110,29 +116,75 @@ internal class GetPetHandler(host: HostServices, queries: QueryResults) : PetHan
     capabilities = [GetAccount::class],
 )
 internal class FeedPetHandler(host: HostServices, queries: QueryResults) : PetHandler<FeedPet.Request, FeedPet.Response>(host, queries) {
+    private var uncertain = UNCERTAIN
+
+    /** For tests, which have another time. */
+    internal constructor(host: HostServices, queries: QueryResults, uncertain: Uncertain) : this(host, queries) {
+        this.uncertain = uncertain
+    }
+
+    /** The cycles in which food was sent that Douyin has not shown yet. */
+    internal class Uncertain(private val now: () -> Long) {
+        private val since = HashMap<String, Long>()
+
+        @Synchronized
+        fun add(cycle: String) {
+            since[cycle] = now()
+        }
+
+        @Synchronized
+        operator fun contains(cycle: String): Boolean {
+            since.values.removeIf { now() - it >= UNCERTAIN_MS }
+            return cycle in since
+        }
+
+        @Synchronized
+        operator fun minusAssign(cycle: String) {
+            since -= cycle
+        }
+    }
+
     override fun handle(ctx: HandlerContext, request: FeedPet.Request, reply: Reply<FeedPet.Response>) {
         if (request.foodId == null && request.maxPrice > 0) return reply.err(ErrorCode.INVALID_ARGUMENT, "Food that costs something needs a foodId")
+        // Two at once would both find the pet hungry, and food may cost money.
+        if (!RUNNING.compareAndSet(false, true)) return reply.err(ErrorCode.NOT_READY, "Another feeding is running; wait for it to end", retryable = true)
+        try {
+            feed(ctx, request, reply)
+        } finally {
+            RUNNING.set(false)
+        }
+    }
+
+    private fun feed(ctx: HandlerContext, request: FeedPet.Request, reply: Reply<FeedPet.Response>) {
         val pet = find(ctx, request.peer, reply) ?: return
         val before = state(pet, reply) ?: return
         if (before.isFed) return reply.err(ErrorCode.NOT_READY, "The user's own food lasts until ${before.fedUntil}", retryable = true)
         if (before.cycle != request.cycle) return reply.err(ErrorCode.INVALID_ARGUMENT, "The pet was fed since it was read; read it again")
+        if (before.cycle in uncertain) return reply.err(ErrorCode.NOT_READY, "Food was sent a moment ago and may still show; read the pet again in some minutes", retryable = true)
         val food = before.foods.firstOrNull { if (request.foodId == null) it.price == 0L else it.id == request.foodId }
             ?: return reply.err(ErrorCode.NOT_FOUND, if (request.foodId == null) "There is no free food" else "There is no such food")
         if (food.price > request.maxPrice) return reply.err(ErrorCode.INVALID_ARGUMENT, "The food costs ${food.price}, more than maxPrice")
         // Reading took a while, and Douyin would feed for whoever is logged in now.
         if (ctx.isCanceled || host.im()?.uid != pet.account) return reply.err(ErrorCode.CANCELLED, "The call ended or the account changed before the feeding")
+        uncertain.add(before.cycle)
         val answer = try {
             pet.feed(food)
         } catch (e: NetworkException) {
-            return if (e.sent) reply.err(ErrorCode.TIMEOUT, "${e.message}; the pet may have been fed") else reply.err(ErrorCode.NOT_READY, e.message!!, retryable = true)
+            if (e.sent) return reply.err(ErrorCode.TIMEOUT, "${e.message}; the pet may have been fed")
+            uncertain -= before.cycle
+            return reply.err(ErrorCode.NOT_READY, e.message!!, retryable = true)
         }
         when (val code = PetApi.code(answer)) {
             0 -> Unit
-            null -> return reply.err(ErrorCode.TIMEOUT, "The answer has no code; the pet may have been fed")
-            else -> return reply.hostRejected(code, "Douyin refused the feeding")
+            in REFUSALS -> {
+                uncertain -= before.cycle
+                return reply.hostRejected(code!!, "Douyin refused the feeding")
+            }
+            else -> return reply.err(ErrorCode.TIMEOUT, "The answer has the code $code; the pet may have been fed")
         }
         // The answer shows the pet, but not always with the new food yet.
         val after = after(pet, before, food) { answer } ?: after(pet, before, food, pet::read)
+        if (after != null) uncertain -= before.cycle
         reply.ok(FeedPet.Response(after != null, after?.fedUntil))
     }
 
@@ -143,5 +195,14 @@ internal class FeedPetHandler(host: HostServices, queries: QueryResults) : PetHa
         null
     } catch (_: PetException) {
         null
+    }
+    companion object {
+        /** Food that arrived shows long before this. */
+        const val UNCERTAIN_MS = 600_000L
+
+        /** The codes that the pet's own page takes for a refusal. Any other may come after the food was taken. */
+        private val REFUSALS = setOf(102104, 300001, 300002, 300003, PetApi.NO_PET, 996001)
+        private val RUNNING = AtomicBoolean()
+        private val UNCERTAIN = Uncertain { System.nanoTime() / 1_000_000 }
     }
 }

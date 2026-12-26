@@ -166,6 +166,17 @@ class ClaimHandlersTest {
         assertNull(report.details.getOrNull(1))
     }
 
+    @Test fun conversationsThatCannotBeFound() {
+        val answer = network.answer
+        network.answer = { path, body -> if ("home" in path) home() else answer(path, body) }
+        chats.loaded.removeAt(0)
+        chats.silent += "0:1:5:8"
+        val report = closeness().value!!
+        assertEquals("nobody is left out silently", listOf(2, 1, 1), listOf(report.total, report.scanned, report.unavailable))
+        assertEquals(1, report.details.size)
+        assertEquals(listOf(2, 1, 1), sparks().value!!.let { listOf(it.total, it.scanned, it.unavailable) })
+    }
+
     @Test fun aRunEndsInTime() {
         var now = 0L
         val source = object : RewardSource {
@@ -174,7 +185,10 @@ class ClaimHandlersTest {
             override fun read(chat: PrivateChat): List<Reward> = emptyList<Reward>().also { now += 30 }
             override fun claim(chat: PrivateChat, reward: Reward) = 0
         }
-        val report = ClaimRun(source, 40, { now }) { true }.run(List(5) { PrivateChat("$it", "1", 1) }, 1)
+        val report = ClaimRun(source, { PrivateChat(it, "1", 1) }, 40, { now }) { true }.run(List(5) { "$it" }, 1)
         assertEquals(3 to 2, report.next to report.scanned)
+        now = 0
+        val slow = ClaimRun(source, { now += 30; if (it == "1") throw IllegalStateException() else null }, 40, { now }) { true }.run(List(5) { "$it" }, 0)
+        assertEquals("looking for them counts too", listOf(2, 0, 2), listOf(slow.next, slow.scanned, slow.unavailable))
     }
 }

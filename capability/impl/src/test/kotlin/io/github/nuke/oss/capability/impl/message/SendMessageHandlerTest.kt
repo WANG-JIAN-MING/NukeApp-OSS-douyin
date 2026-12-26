@@ -3,6 +3,7 @@ package io.github.nuke.oss.capability.impl.message
 import com.bytedance.im.core.model.Conversation
 import com.bytedance.im.core.model.IMError
 import com.bytedance.im.core.model.Message
+import io.github.nuke.oss.capability.impl.FakeChats
 import io.github.nuke.oss.capability.impl.FakeContext
 import io.github.nuke.oss.capability.impl.FakeHost
 import io.github.nuke.oss.capability.impl.FakeQueries
@@ -111,7 +112,8 @@ class SendMessageHandlerTest {
 
     @get:Rule val folder = TemporaryFolder()
     private val host = FakeHost()
-    private val basic: Map<out Query, Any> = mapOf(
+    private val chats = FakeChats("7" to 1).apply { loaded += FakeChats.Conversation("7000", 9, single = false) }
+    private val basic: Map<out Query, Any> = chats.queries + mapOf(
         MessageQueries.NewSender to methodOf(Sender::class.java, "create"), MessageQueries.SetContent to methodOf(Sender::class.java, "content"),
         MessageQueries.SetUser to methodOf(Sender::class.java, "user"), MessageQueries.Send to methodOf(Sender::class.java, "send"),
         MessageQueries.SenderTask to Sender::class.java.getDeclaredField("task"), MessageQueries.TaskConversation to Task::class.java.getDeclaredField("conversation"),
@@ -177,6 +179,12 @@ class SendMessageHandlerTest {
             assertEquals(listOf("INVALID_ARGUMENT false"), send(peer, Element.Text("hi")).log)
         }
         assertEquals(listOf("INVALID_ARGUMENT false"), send(friend, Element.Other(3)).log)
+        // Ids of the right shape that lead to no conversation of the user: a stranger, a friend's uid, a group that was left.
+        chats.loaded += FakeChats.Conversation("7001", 9, single = false, member = false)
+        for (peer in listOf(Peer(PeerType.FRIEND, "0:1:5:6"), Peer(PeerType.GROUP, "7"), Peer(PeerType.GROUP, "7001"))) {
+            assertEquals("$peer", listOf("NOT_FOUND false"), send(peer, Element.Image(path = png().path)).log)
+        }
+        assertEquals(0, uploads.size)
         host.im = null
         assertEquals(listOf("NOT_READY true"), send(friend, Element.Text("hi")).log)
         assertEquals(0, sent.size)

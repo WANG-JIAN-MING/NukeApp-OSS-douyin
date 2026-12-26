@@ -14,9 +14,16 @@ object StrictJson {
 
     /** Throws [DecodeException] with the offset of the problem. */
     fun parseObject(text: String): JSONObject {
-        // A UTF-16 unit takes at least one byte, so the first check keeps the second one cheap.
-        if (text.length > MAX_BYTES || text.toByteArray().size > MAX_BYTES) throw DecodeException("$", "is longer than $MAX_BYTES bytes")
+        if (isTooLong(text)) throw DecodeException("$", "is longer than $MAX_BYTES bytes")
         return Parser(text).document()
+    }
+
+    /** Counts the bytes of UTF-8 without making them, as a copy of a large text may not fit into Douyin's memory. */
+    private fun isTooLong(text: String): Boolean {
+        var bytes = 0L
+        // Each half of a pair counts for two of its four bytes.
+        for (c in text) bytes += if (c < '\u0080') 1 else if (c < '\u0800' || c.isSurrogate()) 2 else 3
+        return bytes > MAX_BYTES
     }
 
     private class Parser(private val text: String) {
