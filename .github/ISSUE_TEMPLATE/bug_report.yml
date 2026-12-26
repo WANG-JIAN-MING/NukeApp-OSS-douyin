@@ -49,7 +49,7 @@ body:
     id: module-version
     attributes:
       label: 模块版本
-      description: 模块应用首页或设置页里能看到版本号，例如 0.1.2；自己构建的请写提交哈希。
+      description: 配置界面的「关于」页里能看到版本号，例如 0.2.0；自己构建的请写提交哈希。
     validations:
       required: true
 
@@ -61,7 +61,6 @@ body:
         - Xposed（经典 API 82）
         - Xposed（现代 libxposed API 102）
         - Zygisk
-        - 修补（NukePatcher）
     validations:
       required: true
 
@@ -85,7 +84,7 @@ body:
     id: logs
     attributes:
       label: 日志
-      description: 设置页的调试页可以导出失败报告；Zygisk 方式还可以按 README 抓日志。粘贴在这里；确实没有日志，请写明原因。
+      description: 配置界面的「诊断」页可以导出诊断报告；Zygisk 方式还可以按 README 抓日志。粘贴在这里；确实没有日志，请写明原因。
       render: text
     validations:
       required: true
