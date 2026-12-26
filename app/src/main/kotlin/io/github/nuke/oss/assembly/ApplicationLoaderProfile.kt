@@ -246,7 +246,7 @@ class ApplicationLoaderProfile : LoaderProfile {
                     endpoints::list, endpoints::call, info, { store.current.language.key },
                     { StringTable.keys.associateWith { Strings.byName(it) } },
                 )
-                UiEnvironment.current = UiEnvironment(backend, { resources.assets }, BuildConfig.DEBUG) {
+                UiEnvironment.current = UiEnvironment(backend, { resources.resources }, BuildConfig.DEBUG) {
                     recorder.record(OwnerType.SYSTEM, "system.settings_entry", FailurePhase.STARTUP, it)
                     Log.e("settings_failed", it)
                 }

@@ -1,7 +1,7 @@
 package io.github.nuke.oss.assembly
 
 import android.content.Context
-import android.content.res.AssetManager
+import android.content.res.Resources
 import io.github.nuke.oss.BuildConfig
 import io.github.nuke.oss.host.resources.ModuleResources
 import io.github.nuke.oss.host.resources.ModuleResourcesResult
@@ -13,11 +13,11 @@ import io.github.nuke.oss.runtime.diagnostics.OwnerType
 import io.github.nuke.oss.runtime.loader.ModuleArtifact
 import io.github.nuke.oss.runtime.log.Log
 
-/** The module's resources in the configured language, installed into [Strings]. Main thread, except [assets]. */
+/** The module's resources in the configured language, installed into [Strings]. Main thread, except [resources]. */
 internal class LocalizedResources(private val artifact: ModuleArtifact, private val recorder: FailureRecorder) {
     /** Null until the resources were opened. */
     @Volatile
-    var assets: AssetManager? = null
+    var resources: Resources? = null
         private set
     private var language: UiLanguage? = null
 
@@ -27,7 +27,7 @@ internal class LocalizedResources(private val artifact: ModuleArtifact, private 
         this.language = language
         val error = when (val result = ModuleResources.open(context, BuildConfig.APPLICATION_ID, artifact, language)) {
             is ModuleResourcesResult.Ready -> {
-                assets = result.resources.assets
+                resources = result.resources
                 Strings.install(result.resources)
                 Log.i("module_resources ready language=${language.key}")
                 return true
