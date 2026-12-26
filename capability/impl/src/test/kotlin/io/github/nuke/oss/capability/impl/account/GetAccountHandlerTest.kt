@@ -13,7 +13,7 @@ class GetAccountHandlerTest {
         return RecordingReply<GetAccount.Response>().also { GetAccountHandler(FakeHost(account = account)).handle(FakeContext(), Unit, it) }
     }
 
-    @Test fun tellsTheAccount() = assertEquals(GetAccount.Response("42", "Nick"), ask(Account("42", "Nick", listOf("https://cdn/a"))).value)
+    @Test fun tellsTheAccount() = assertEquals(GetAccount.Response("42", "Nick", "MS4"), ask(Account("42", "Nick", listOf("https://cdn/a"), "MS4")).value)
 
     @Test fun withoutALoginTheCallerMayAskAgain() = assertEquals(listOf("NOT_READY true"), ask(null).log)
 }

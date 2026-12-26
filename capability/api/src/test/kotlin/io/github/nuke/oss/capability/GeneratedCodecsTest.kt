@@ -17,7 +17,7 @@ class GeneratedCodecsTest {
 
     @Test fun modelsSurviveARoundTrip() {
         val codec = GeneratedCodecs.GetAccount_Response
-        for (value in listOf(GetAccount.Response("9007199254740993", "a \"\n"), GetAccount.Response("1", null))) {
+        for (value in listOf(GetAccount.Response("9007199254740993", "a \"\n", "MS4"), GetAccount.Response("1", null, null))) {
             assertEquals(value, read(codec, codec.encode(value).toString()))
         }
     }

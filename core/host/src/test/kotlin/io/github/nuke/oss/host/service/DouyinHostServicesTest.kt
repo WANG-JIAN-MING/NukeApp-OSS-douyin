@@ -20,6 +20,7 @@ class DouyinHostServicesTest {
         @JvmField var avatarUrl: String? = null
         fun getUid() = uid
         fun getNickname() = name
+        fun getSecUid() = "MS4$name"
     }
 
     /** The id does not fit into a double. */
@@ -36,7 +37,7 @@ class DouyinHostServicesTest {
 
     @Test fun theAccountWithItsProfile() {
         val service = Service().apply { user!!.avatarMedium = UrlModel(listOf("https://cdn/a")) }
-        assertEquals(Account(ID, "Nick", listOf("https://cdn/a")), read(service))
+        assertEquals(Account(ID, "Nick", listOf("https://cdn/a"), "MS4Nick"), read(service))
     }
 
     @Test fun onlyDownloadableAvatarsInOrder() {
@@ -54,7 +55,7 @@ class DouyinHostServicesTest {
         val bare = Account(ID, null, emptyList())
         assertEquals(bare, read(Service(user = null)))
         assertEquals(bare, read(Service(user = User("other", "Someone"))))
-        assertEquals(bare, read(Service(user = User(ID, " "))))
+        assertEquals(bare.copy(secUid = "MS4 "), read(Service(user = User(ID, " "))))
     }
 
     @Test fun nobodyIsLoggedIn() {

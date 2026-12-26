@@ -5,7 +5,7 @@ import java.lang.reflect.Proxy
 
 /** Objects that implement an interface of Douyin. */
 object HostProxy {
-    /** [onCall] gets every call of a method of [type]; null stands for 0 and false where the method returns a number or a boolean. */
+    /** [onCall] gets every call of a method of [type]; null stands for 0, false or Unit where the method returns such. */
     fun create(type: Class<*>, onCall: (method: Method, arguments: Array<Any?>) -> Any?): Any =
         Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, arguments ->
             when {
@@ -16,7 +16,12 @@ object HostProxy {
             }
         }
 
-    /** An array of numbers starts with zeros. */
-    private fun zero(type: Class<*>): Any? =
-        if (type.isPrimitive && type != Void.TYPE) java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(type, 1), 0) else null
+    private fun zero(type: Class<*>): Any? = when {
+        type == Void.TYPE -> null
+        // An array of numbers starts with zeros.
+        type.isPrimitive -> java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(type, 1), 0)
+        // Douyin has its own copy of Kotlin.
+        type.name == "kotlin.Unit" -> type.getField("INSTANCE").get(null)
+        else -> null
+    }
 }

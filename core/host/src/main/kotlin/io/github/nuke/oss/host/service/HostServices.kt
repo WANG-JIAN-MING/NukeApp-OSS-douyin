@@ -5,8 +5,8 @@ import io.github.nuke.oss.runtime.log.Log
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
-/** The logged-in account. [nickname] is null and [avatarUrls] is empty while Douyin has not loaded the profile. */
-data class Account(val uid: String, val nickname: String?, val avatarUrls: List<String>)
+/** The logged-in account. The others are null or empty while Douyin has not loaded the profile. */
+data class Account(val uid: String, val nickname: String?, val avatarUrls: List<String>, val secUid: String? = null)
 
 /** Douyin's IM SDK while it is logged in. It has its own idea of the account, which lags behind while accounts are switched. */
 class ImSession(val uid: String, val client: Any)
@@ -77,7 +77,8 @@ class DouyinHostServices(private val files: File, userService: () -> Any?, imMan
         val uid = (Members.call(service, "getCurUserId") as? String)?.ifBlank { null } ?: return null
         // The profile may still be that of the account before.
         val user = Members.call(service, "getCurUser")?.takeIf { Members.call(it, "getUid") == uid }
-        val account = Account(uid, user?.let { Members.call(it, "getNickname") as? String }?.ifBlank { null }, user?.let(::avatarUrls).orEmpty())
+        fun text(getter: String) = (user?.let { Members.callOrNull(it, getter) } as? String)?.ifBlank { null }
+        val account = Account(uid, text("getNickname"), user?.let(::avatarUrls).orEmpty(), text("getSecUid"))
         return account.takeIf { Members.call(service, "isLogin") == true && Members.call(service, "getCurUserId") == uid }
     }
 

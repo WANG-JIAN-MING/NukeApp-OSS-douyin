@@ -12,5 +12,6 @@ object GetAccount : Capability<Unit, GetAccount.Response> {
     data class Response(
         @Doc("Douyin's internal number of the account, not the Douyin ID that people see.") val uid: String,
         @Doc("Null while Douyin has not loaded the profile.") val nickname: String?,
+        @Doc("The id in links to the profile; null while Douyin has not loaded it.") val secUid: String?,
     )
 }

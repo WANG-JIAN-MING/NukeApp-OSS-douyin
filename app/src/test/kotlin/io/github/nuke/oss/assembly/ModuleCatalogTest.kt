@@ -14,13 +14,16 @@ class ModuleCatalogTest {
     @Test fun everyDeclarationLoads() {
         QueryRunner(ModuleCatalog.queries, Resolver(javaClass.classLoader!!))
         assertEquals(ModuleCatalog.features.size, ModuleCatalog.features.map { it.id }.toSet().size)
-        assertEquals(listOf("account.get"), ModuleCatalog.capabilities.map { it.id })
+        assertEquals(ModuleCatalog.capabilities.size, ModuleCatalog.capabilities.map { it.id }.toSet().size)
     }
 
-    @Test fun readAccessTellsWhoTheUserIs() {
+    /** What each kind of access opens. A new capability is added here on purpose. */
+    @Test fun accessOfMcpClients() {
         fun open(vararg scopes: Scope) = ModuleCatalog.capabilities
             .filter { McpPolicy({ TokenSpec("a", scopes.toSet()) }, { true }).mayCall("t", it.id, it.audience, it.risk, it.inputSchema, it.outputSchema) }.map { it.id }
-        assertEquals(listOf("account.get"), open(Scope.READ))
-        assertEquals(emptyList<String>(), open(Scope.WRITE, Scope.DESTRUCTIVE, Scope.ADMIN))
+        assertEquals(listOf("account.get", "contact.list_friends", "group.list", "pet.get", "protocol.proto_decode", "protocol.proto_encode"), open(Scope.READ))
+        assertEquals(listOf("conversation.mark_all_read", "message.send", "pet.feed", "reward.claim_closeness", "reward.claim_sparks"), open(Scope.WRITE))
+        assertEquals(listOf("protocol.im_send"), open(Scope.DESTRUCTIVE))
+        assertEquals(emptyList<String>(), open(Scope.ADMIN))
     }
 }

@@ -13,6 +13,6 @@ import io.github.nuke.oss.host.service.HostServices
 internal class GetAccountHandler(private val host: HostServices) : Handler<Unit, GetAccount.Response> {
     override fun handle(ctx: HandlerContext, request: Unit, reply: Reply<GetAccount.Response>) {
         val account = host.account() ?: return reply.err(ErrorCode.NOT_READY, "Nobody is logged in or Douyin is still starting", retryable = true)
-        reply.ok(GetAccount.Response(account.uid, account.nickname))
+        reply.ok(GetAccount.Response(account.uid, account.nickname, account.secUid))
     }
 }

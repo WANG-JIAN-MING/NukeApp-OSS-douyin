@@ -10,6 +10,7 @@ class HostProxyTest {
         fun told(text: String?): Boolean
         fun count(): Long
         fun done()
+        fun unit(): Unit?
     }
 
     @Test fun callsReachTheCallbackAndObjectMethodsDoNot() {
@@ -18,11 +19,12 @@ class HostProxyTest {
         assertFalse(made.told("a"))
         assertEquals(0L, made.count())
         made.done()
-        assertEquals(listOf("told[a]", "count[]", "done[]"), calls)
+        assertEquals(Unit, made.unit())
+        assertEquals(listOf("told[a]", "count[]", "done[]", "unit[]"), calls)
         assertEquals(made, made)
         assertEquals(1, setOf<Any>(made, made).size)
         assertNotEquals(made, HostProxy.create(Listener::class.java) { _, _ -> null })
         assertEquals("NukeListener", made.toString())
-        assertEquals(3, calls.size)
+        assertEquals(4, calls.size)
     }
 }
