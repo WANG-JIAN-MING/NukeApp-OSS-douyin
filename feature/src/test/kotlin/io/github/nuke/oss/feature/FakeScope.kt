@@ -137,7 +137,7 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
     fun <E : Any> publish(event: Event<E>, payload: E) = listeners.filter { it.first === event }.forEach { it.second(payload) }
 
     /** What a call of [target] returns when the host's own method answers [original]; throws what the caller would see. */
-    fun call(target: Method, vararg args: Any?, receiver: Any? = null, original: (Array<Any?>) -> Any? = { null }): Any? {
+    fun call(target: Executable, vararg args: Any?, receiver: Any? = null, original: (Array<Any?>) -> Any? = { null }): Any? {
         val run = { arguments: Array<Any?> -> Outcome.Returned(original(arguments)) }
         val callbacks = attached[target] ?: return original(arrayOf(*args))
         val outcome = callbacks.around(BackendFrame(target, receiver, arrayOf(*args)), run)

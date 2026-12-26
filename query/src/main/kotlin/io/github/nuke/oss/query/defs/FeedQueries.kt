@@ -40,4 +40,35 @@ object FeedQueries {
             usingEqStrings("dpp_from_preload", "video_more", "video_title_function")
         }
     })
+
+    /** Take the videos that the home page got, as their first argument: after a refresh, and at the end of the list. */
+    object ShowRefreshed : MethodQuery(version = 1, {
+        matcher {
+            declaredClass = "com.ss.android.ugc.aweme.feed.panel.FullFeedFragmentPanel"
+            returnType = "void"
+            usingStrings("filterRecommendFeedRefreshAweme: deleteAweme, aid =")
+        }
+    })
+    object ShowMore : MethodQuery(version = 1, {
+        matcher {
+            returnType = "void"
+            usingStrings("FullFeedFragmentPanel receive")
+        }
+    })
+
+    /** Names the kind of a post in Chinese. */
+    object KindOfPost : MethodQuery(version = 1, {
+        matcher {
+            declaredClass { usingEqStrings("familiar_slides_animation_duration") }
+            modifiers(Modifier.STATIC)
+            returnType = "java.lang.String"
+            paramCount = 1
+            usingEqStrings("商品图文") // i18n-ignore: the host's own text
+        }
+    })
+
+    /** What the panel after a long press on a video shows. There are two equal copies, for two ways to build the panel. */
+    object PanelContent : MethodsQuery(version = 1, count = 1..4, find = {
+        matcher { usingStrings("ConfigModuleRepoResult(resultType=", ", modules=", ", dataVersion=") }
+    })
 }

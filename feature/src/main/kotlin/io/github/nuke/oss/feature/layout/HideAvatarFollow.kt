@@ -8,7 +8,7 @@ import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Requires
 
-/** Hides the button to follow below the author'\''s picture. */
+/** Hides the button to follow below the author's picture. */
 @Feature(id = "layout.hide_avatar_follow", category = Category.LAYOUT, hotToggle = true)
 @Requires(queries = [VideoQueries.ShowFollow::class])
 object HideAvatarFollow : FeatureEntry {

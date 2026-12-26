@@ -17,8 +17,12 @@ object SkipDrama : FeatureEntry {
     override fun FeatureScope.install() {
         before(*queries.methods(AdQueries.DramaEpisodes).toTypedArray()) {
             val episodes = arg<MutableList<Any?>?>(0) ?: return@before
-            // The host keeps the list, so its own one changes, and only if it has to.
-            if (episodes.any(::isAd)) episodes.removeAll(::isAd)
+            try {
+                // The host keeps the list, so its own one changes.
+                episodes.removeAll(::isAd)
+            } catch (_: UnsupportedOperationException) {
+                args[0] = episodes.filterNotTo(ArrayList(), ::isAd)
+            }
         }
     }
 

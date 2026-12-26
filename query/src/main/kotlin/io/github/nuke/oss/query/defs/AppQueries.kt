@@ -2,7 +2,9 @@ package io.github.nuke.oss.query.defs
 
 import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
+import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.runtime.annotation.QueryGroup
+import java.lang.reflect.Modifier
 
 /** Douyin apart from videos and chats: updates, links, the scanner, the cache. */
 @QueryGroup("app")
@@ -49,6 +51,31 @@ object AppQueries {
             returnType = "int"
             paramCount = 0
             usingEqStrings("cache_count")
+        }
+    })
+
+    /** Round a number for the reader, with one of two signs for ten thousand. */
+    object RoundCount : MethodsQuery(version = 1, count = 1..4, find = {
+        matcher {
+            modifiers(Modifier.PUBLIC or Modifier.STATIC)
+            returnType = "java.lang.String"
+            paramTypes("long")
+            addAnyOf { usingEqStrings("0", "亿", "w") } // i18n-ignore: the host's own text
+            addAnyOf { usingEqStrings("0", "亿", "万") } // i18n-ignore: the host's own text
+        }
+    })
+
+    /** Show how many people watch a live stream: from what the server tells of the room, and from a new number. */
+    object ShowRoomViewers : MethodQuery(version = 1, {
+        matcher {
+            paramCount = 1
+            usingStrings("LiveRoomAudienceWidget", "this room enableContributor  : ")
+        }
+    })
+    object ShowViewers : MethodQuery(version = 1, {
+        matcher {
+            paramTypes("long", "java.lang.String", "java.lang.String", "boolean")
+            usingStrings("LiveRoomAudienceWidget", "onNewUserCountAdapter  isHidden : ")
         }
     })
 }

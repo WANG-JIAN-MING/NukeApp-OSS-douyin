@@ -17,4 +17,20 @@ object ProfileQueries {
             addAnyOf { usingEqStrings("RecordEnterProfile failed t: ") }
         }
     })
+
+    /** Shows tabs on the user's own page; the second argument lists their numbers. */
+    object ShowTabs : MethodQuery(version = 1, {
+        matcher {
+            paramTypes(null, "java.util.List")
+            usingEqStrings("replaceFragments tabType:")
+        }
+    })
+
+    /** Opens somebody's page. */
+    object OpenPage : MethodQuery(version = 1, {
+        matcher {
+            paramTypes("com.ss.android.ugc.aweme.profile.model.User")
+            usingStrings("enter_enterprise_homepage", "target_user_origin_follow_status")
+        }
+    })
 }

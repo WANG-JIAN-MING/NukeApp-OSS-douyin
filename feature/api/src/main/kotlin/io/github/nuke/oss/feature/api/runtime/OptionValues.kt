@@ -7,6 +7,7 @@ import io.github.nuke.oss.feature.api.IntOption
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.OptionSpec
 import io.github.nuke.oss.feature.api.PeerListOption
+import io.github.nuke.oss.feature.api.PeerNumbersOption
 import io.github.nuke.oss.feature.api.StringListOption
 import io.github.nuke.oss.feature.api.StringOption
 
@@ -33,10 +34,17 @@ object OptionValues {
             option.values.filterTo(LinkedHashSet()) { it.name in names }
         }
         is StringListOption -> strings(json, option.maxItems)
-        is PeerListOption -> strings(json, option.maxItems).distinct().onEach { id ->
-            require(id.length in 1..MAX_PEER_ID && id.isNotBlank()) { "Expected conversation ids" }
-            require(option.groups || ':' in id) { "Expected conversations with friends only" }
+        is PeerListOption -> strings(json, option.maxItems).distinct().onEach { requirePeer(it, option.groups) }
+        is PeerNumbersOption -> strings(json, option.maxItems).associate { entry ->
+            val id = entry.substringBefore('=')
+            if (id != PeerNumbersOption.EVERY) requirePeer(id, option.groups)
+            id to requireNotNull(entry.substringAfter('=', "").toIntOrNull()?.takeIf { it in option.range }) { "Expected id=number with a number in ${option.range}" }
         }
+    }
+
+    private fun requirePeer(id: String, groups: Boolean) {
+        require(id.length in 1..MAX_PEER_ID && id.isNotBlank()) { "Expected conversation ids" }
+        require(groups || ':' in id) { "Expected conversations with friends only" }
     }
 
     private fun strings(json: Any?, limit: Int): List<String> {
@@ -62,6 +70,7 @@ object OptionValues {
     fun toJson(option: Option<*>, value: Any?): Any = when (option) {
         is EnumOption<*> -> (value as Enum<*>).name
         is EnumSetOption<*> -> option.values.filter { it in value as Set<*> }.map { it.name }
+        is PeerNumbersOption -> (value as Map<*, *>).map { (id, number) -> "$id=$number" }
         else -> checkNotNull(value)
     }
 
@@ -82,6 +91,12 @@ object OptionValues {
             is PeerListOption -> {
                 put("groups", option.groups)
                 put("maxItems", option.maxItems)
+            }
+            is PeerNumbersOption -> {
+                put("groups", option.groups)
+                put("maxItems", option.maxItems)
+                put("min", option.range.first)
+                put("max", option.range.last)
             }
         }
     }

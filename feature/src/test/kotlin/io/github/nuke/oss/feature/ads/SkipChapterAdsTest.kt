@@ -25,6 +25,7 @@ class SkipChapterAdsTest {
     @Test fun aChapterEndsWhereTheNextOneStarts() {
         assertEquals(Ad(1, 10, 20), adAt(listOf(5, 10, 20), setOf(1), 90, 12, 0))
         assertEquals("the last one ends with the video", Ad(2, 20, 90), adAt(listOf(5, 10, 20), setOf(2), 90, 50, 0))
+        assertEquals("two that start together", Ad(1, 10, 90), adAt(listOf(5, 10, 10), setOf(1), 90, 50, 0))
         assertNull(adAt(listOf(5, 10, 20), setOf(1), 90, 25, 0))
         assertNull("before the first", adAt(listOf(5, 10), setOf(0, 1), 90, 2, 0))
         assertEquals(Ad(1, 5, 10), adAt(listOf(5, 10), setOf(1), 90, 7, 1))

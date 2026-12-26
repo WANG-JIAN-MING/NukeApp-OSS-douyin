@@ -1,5 +1,6 @@
 package io.github.nuke.oss.feature.api.runtime
 
+import io.github.nuke.oss.feature.api.PeerNumbersOption
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.OptionKind
 import io.github.nuke.oss.feature.api.OptionSpec
@@ -90,5 +91,16 @@ class OptionValuesTest {
         assertEquals("enum_set", s["kind"])
         assertEquals(listOf("SOME"), s["default"])
         assertEquals(listOf("ALL", "SOME"), s["values"])
+    }
+
+    @Test fun numbersOfConversations() {
+        val days = PeerNumbersOption(0..99, groups = false, maxItems = 3)
+        assertEquals(mapOf("*" to 5, "0:1:2:3" to 0), OptionValues.parse(days, listOf("*=5", "0:1:2:3=0")))
+        assertEquals(listOf("*=5", "0:1:2:3=0"), OptionValues.toJson(days, mapOf("*" to 5, "0:1:2:3" to 0)))
+        for (wrong in listOf(listOf("*"), listOf("*=100"), listOf("*=-1"), listOf("=5"), listOf("7=5"), listOf("*=x"), List(4) { "0:1:2:$it=1" }, mapOf("*" to 5))) {
+            assertThrows("$wrong", IllegalArgumentException::class.java) { OptionValues.parse(days, wrong) }
+        }
+        val schema = OptionValues.schema(OptionSpec("d", OptionKind.PEER_NUMBERS, emptyList()), days)
+        assertEquals(listOf("peer_numbers", emptyList<String>(), 0, 99, 3, false), listOf("kind", "default", "min", "max", "maxItems", "groups").map(schema::get))
     }
 }

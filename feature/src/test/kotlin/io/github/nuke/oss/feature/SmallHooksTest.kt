@@ -19,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.lang.reflect.Method
+import java.util.Collections
 
 /** Features that change one call of Douyin by what it is about. */
 class SmallHooksTest {
@@ -27,7 +28,7 @@ class SmallHooksTest {
         val paused = ArrayList<Boolean>()
         fun open(context: Any?, view: Any?, place: String?, from: String?): Any? = null
         fun event(value: Any?) = Unit
-        fun pause(by: Boolean) = Unit.also { paused += by }
+        private fun pause(by: Boolean) = Unit.also { paused += by }
         fun episodes(items: List<*>?, more: Boolean) = Unit
         fun plugin(flag: Int, name: String): Boolean = true
         fun load(url: String?) = Unit
@@ -68,7 +69,7 @@ class SmallHooksTest {
 
     @Test fun theEndOfAVideoPausesIt() {
         val event = method("event")
-        val scope = FakeScope(mapOf(PlayerQueries.PlayerEvent to event, PlayerQueries.Pause to method("pause").apply { isAccessible = true })).install(PauseAtEnd)
+        val scope = FakeScope(mapOf(PlayerQueries.PlayerEvent to event, PlayerQueries.Pause to method("pause"))).install(PauseAtEnd)
         listOf(Status(3), null, Status(7)).forEach { scope.runs(event, it) }
         assertEquals(listOf(true), host.paused)
     }
@@ -79,8 +80,9 @@ class SmallHooksTest {
         val items = mutableListOf(Episode(false), Episode(true), null, "x")
         scope.runs(episodes, items, true)
         assertEquals(3, items.size)
-        // A list without ads is left alone: it may be a fixed one.
-        scope.runs(episodes, listOf(Episode(false)), true)
+        var shown: Any? = null
+        scope.call(episodes, Collections.unmodifiableList(listOf(Episode(true), null)), true) { shown = it[0]; null }
+        assertEquals("a fixed list is replaced", listOf(null), shown)
         scope.runs(episodes, null, true)
     }
 

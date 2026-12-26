@@ -16,7 +16,7 @@ object PauseAtEnd : FeatureEntry {
     private const val COMPLETED = 7
 
     override fun FeatureScope.install() {
-        val pause = queries.method(PlayerQueries.Pause)
+        val pause = queries.method(PlayerQueries.Pause).apply { isAccessible = true }
         after(PlayerQueries.PlayerEvent) {
             if (args[0]?.let { Members.callOrNull(it, "getStatus") } == COMPLETED) pause.invoke(receiver, true)
         }

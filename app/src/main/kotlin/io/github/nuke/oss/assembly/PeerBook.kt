@@ -22,7 +22,7 @@ internal class PeerBook(private val client: DynamicCapabilityClient) {
             for (index in 0 until page.length()) {
                 val entry = page.getJSONObject(index)
                 val id = entry.getJSONObject("peer").getString("id")
-                found[id] = mapOf("id" to id, "name" to entry.getString("name"), "group" to group)
+                found[id] = mapOf("id" to id, "name" to entry.getString("name"), "group" to group, "streakDays" to entry.optInt("streakDays"))
             }
             offset += page.length()
             if (page.length() == 0 || offset >= answer.getInt("total")) return found.values.toList()

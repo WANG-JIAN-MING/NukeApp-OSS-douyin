@@ -31,13 +31,14 @@ class PeerBookTest {
     })
 
     private fun page(field: String, total: Int, vararg ids: String) = CapResult.Ok(
-        JSONObject().put("total", total).put(field, JSONArray(ids.map { JSONObject().put("peer", JSONObject().put("id", it)).put("name", "n$it") })),
+        JSONObject().put("total", total).put(field, JSONArray(ids.map { JSONObject().put("peer", JSONObject().put("id", it)).put("name", "n$it").apply { if (it == "a") put("streakDays", 9) } })),
     )
 
     @Test fun readsEveryPageOfFriendsAndGroups() {
         answers += listOf(page("friends", 3, "a", "b"), page("friends", 3, "c"), page("groups", 1, "g"))
         assertEquals(
-            listOf("a", "b", "c").map { mapOf("id" to it, "name" to "n$it", "group" to false) } + mapOf("id" to "g", "name" to "ng", "group" to true),
+            listOf("a", "b", "c").map { mapOf("id" to it, "name" to "n$it", "group" to false, "streakDays" to if (it == "a") 9 else 0) } +
+                mapOf("id" to "g", "name" to "ng", "group" to true, "streakDays" to 0),
             book.read(),
         )
         assertEquals(listOf("contact.list_friends 0 true", "contact.list_friends 2 true", "group.list 0 true"), asked)

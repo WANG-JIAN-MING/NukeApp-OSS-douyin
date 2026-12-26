@@ -145,6 +145,8 @@ pre.nk-code { white-space: pre-wrap; }
 .nk-field:focus-within > .nk-icon { opacity: 1; }
 .nk-field input, .nk-field textarea { flex: 1; min-width: 0; width: 100%; font: 500 14px/18px system-ui, sans-serif; color: inherit; caret-color: rgb(var(--accent)); background: none; border: 0; border-radius: 0; resize: none; -webkit-user-select: text; user-select: text; transition: transform .4s var(--soft); }
 .nk-field textarea { display: block; }
+.nk-number { flex: none; width: 84px; }
+.nk-number input { text-align: right; }
 .nk-field:focus-within input { transform: translateX(1px); }
 .nk-field input:focus-visible, .nk-field textarea:focus-visible { outline: none; }
 .nk-field ::placeholder { font-weight: 400; color: rgb(var(--text-2)); opacity: .68; transition: color .16s, opacity .16s; }

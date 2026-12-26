@@ -1,5 +1,6 @@
 package io.github.nuke.oss.query.defs
 
+import io.github.nuke.oss.query.HostClass
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.runtime.annotation.QueryGroup
 import org.luckypray.dexkit.query.enums.UsingType
@@ -34,4 +35,24 @@ object VideoQueries {
             usingStrings("updateFollowView")
         }
     })
+
+    /** Draws the ring around the picture of an author with a new daily post. */
+    object DrawDailyRing : MethodQuery(version = 1, {
+        matcher {
+            declaredClass { usingStrings("tryPreload isLoading, do nothing", "ColorRingPresenter", "tryPreload") }
+            usingStrings(" onSyncBind ")
+        }
+    })
+
+    /** Sets up the author's picture, with a ring while the author is live. */
+    object SetUpAvatar : MethodQuery(version = 1, {
+        matcher {
+            returnType = "void"
+            paramCount = 0
+            usingStrings("setupAvatarShareIcon：followStatus=", ",mPageType=", ",showLive=") // i18n-ignore: the host's own text
+        }
+    })
+
+    /** The parent of what sets up the parts of a video's page; it knows the video. */
+    object PartPresenter : HostClass("com.ss.android.ugc.aweme.feed.quick.presenter.FeedAsyncPresenter")
 }

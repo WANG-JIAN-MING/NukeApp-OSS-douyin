@@ -39,6 +39,18 @@ class PeerListOption(val groups: Boolean, val maxItems: Int) : Option<List<Strin
     }
 }
 
+/** A number for some conversations, by their ids; [EVERY] stands for all those without one of their own. */
+class PeerNumbersOption(val range: IntRange, val groups: Boolean, val maxItems: Int) : Option<Map<String, Int>>(emptyMap()) {
+    init {
+        require(maxItems > 0) { "maxItems must be positive" }
+        require(range.first >= 0 && !range.isEmpty()) { "The range must not be empty or negative" }
+    }
+
+    companion object {
+        const val EVERY = "*"
+    }
+}
+
 fun boolOption(default: Boolean = false): BoolOption = BoolOption(default)
 
 fun intOption(default: Int, range: IntRange): IntOption = IntOption(default, range)
@@ -52,3 +64,5 @@ inline fun <reified E : Enum<E>> enumSetOption(vararg default: E): EnumSetOption
 fun stringListOption(maxItems: Int = 100): StringListOption = StringListOption(maxItems)
 
 fun peerListOption(groups: Boolean = true, maxItems: Int = 200): PeerListOption = PeerListOption(groups, maxItems)
+
+fun peerNumbersOption(range: IntRange, groups: Boolean = true, maxItems: Int = 1000): PeerNumbersOption = PeerNumbersOption(range, groups, maxItems)

@@ -1,5 +1,6 @@
 package io.github.nuke.oss.query.defs
 
+import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.runtime.annotation.QueryGroup
 
@@ -23,6 +24,18 @@ object ShareQueries {
                 }
                 addAnyOf { addMethod { usingEqStrings("onInterceptItemClick key=") } }
             }
+        }
+    })
+
+    /** Copies the link to a video with a text around it; the arguments are a configuration, the Context, the link and a callback. */
+    object CopyLink : MethodQuery(version = 1, {
+        searchPackages("X")
+        matcher {
+            declaredClass { addMethod { usingStrings("ShareLinkManager", "share_extra_params") } }
+            returnType = "void"
+            paramTypes(
+                "com.ss.android.ugc.aweme.share.config.ShareLinkConfig", "android.content.Context", "java.lang.String", "kotlin.jvm.functions.Function1",
+            )
         }
     })
 }

@@ -36,6 +36,9 @@ object Members {
     /** The value of the field [name]; null when it is null or there is no such field. */
     fun fieldOrNull(owner: Any, name: String): Any? = fieldNamed(owner, name)?.get(owner)
 
+    /** What the field [name] can hold; null when there is no such field. */
+    fun typeOrNull(owner: Any, name: String): Class<*>? = fieldNamed(owner, name)?.type
+
     /**
      * The value of the field that JSON calls [name]: Gson models keep that name in an annotation while the field's own may be
      * obfuscated. A field that is itself called so comes second.

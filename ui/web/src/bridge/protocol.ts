@@ -41,7 +41,9 @@ export type FeatureOption =
   | (OptionBase<"enum_set", string[]> & { values: string[] })
   | (OptionBase<"string_list", string[]> & { maxItems: number })
   /** Ids of conversations; `groups` allows more than friends. */
-  | (OptionBase<"peer_list", string[]> & { groups: boolean; maxItems: number });
+  | (OptionBase<"peer_list", string[]> & { groups: boolean; maxItems: number })
+  /** Entries are "id=number"; the id "*" stands for every other conversation. */
+  | (OptionBase<"peer_numbers", string[]> & { groups: boolean; maxItems: number; min: number; max: number });
 
 export interface Feature {
   id: string;
@@ -99,7 +101,7 @@ export interface Settings { language: Language; developerMode: boolean; haptics:
 export interface Account { uid: string | null; nick: string | null; avatar: string | null }
 
 /** A friend or a group, by the id of the conversation. */
-export interface PeerEntry { id: string; name: string; group: boolean }
+export interface PeerEntry { id: string; name: string; group: boolean; /** 0 without a streak. */ streakDays: number }
 
 export type Scope = "READ" | "WRITE" | "DESTRUCTIVE" | "ADMIN";
 export interface Peer { type: "FRIEND" | "GROUP" | "TEMP"; id: string }
