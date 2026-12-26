@@ -26,7 +26,7 @@ export interface InitResult {
   insets: Partial<Insets>;
 }
 
-export type Language = "system" | "zh-Hans" | "zh-Hant";
+export type Language = "system" | "zh-Hans" | "zh-Hant" | "en";
 export type FeatureStatus =
   | "AVAILABLE" | "PENDING" | "DISABLED" | "LOCKED_QUERY" | "LOCKED_STUB" | "LOCKED_DEPENDENCY" | "LOCKED_FAILURE" | "SAFE_MODE" | "NOT_IN_PROCESS";
 
@@ -38,6 +38,7 @@ export type FeatureOption =
   | (OptionBase<"int", number> & { min: number; max: number })
   | (OptionBase<"string", string> & { maxLength: number })
   | (OptionBase<"enum", string> & { values: string[] })
+  | (OptionBase<"enum_set", string[]> & { values: string[] })
   | (OptionBase<"string_list", string[]> & { maxItems: number });
 
 export interface Feature {

@@ -52,6 +52,7 @@ object ModuleResources {
         UiLanguage.SYSTEM -> system
         UiLanguage.ZH_HANS -> Locale.forLanguageTag("zh-Hans")
         UiLanguage.ZH_HANT -> Locale.forLanguageTag("zh-Hant")
+        UiLanguage.EN -> Locale.ENGLISH
     }
 
     private fun primaryLocale(config: Configuration): Locale =

@@ -199,7 +199,7 @@ internal class ManagementEndpoints(
         },
         "failures" to failures.all().map { describe(ReportPrivacy.clean(it)) },
         "mcp" to mcp.report(),
-        "enabledFeatures" to config.current.features.filterValues { it.enabled }.keys.sorted(),
+        "enabledFeatures" to features.descriptors.filter { !it.system && features.state(it.id).enabled }.map { it.id }.sorted(),
     )
 
     private fun describe(d: FeatureDescriptor): Map<String, Any?> {

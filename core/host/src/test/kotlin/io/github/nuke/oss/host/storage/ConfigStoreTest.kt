@@ -21,7 +21,7 @@ class ConfigStoreTest {
         val c = ModuleConfig(
             3,
             mapOf("ui.language" to "zh-Hans"),
-            mapOf("chat.auto_read" to FeatureSettings(true, mapOf("mode" to "all", "limit" to 5L, "ids" to listOf("1", "2")))),
+            mapOf("chat.auto_read" to FeatureSettings(true, mapOf("mode" to "all", "limit" to 5L, "ids" to listOf("1", "2"))), "chat.other" to FeatureSettings()),
         )
         assertEquals(c, ConfigCodec.decode(ConfigCodec.encode(c)))
     }

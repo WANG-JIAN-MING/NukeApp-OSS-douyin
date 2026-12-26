@@ -4,7 +4,7 @@ import type { Feature } from "./bridge/protocol";
 import { Store } from "./state";
 
 const feature = (patch: Partial<Feature> = {}): Feature => ({
-  id: "misc.x", category: "misc", hotToggle: true, status: "DISABLED", enabled: false, installed: false, restartRequired: false,
+  id: "misc.x", category: "other", hotToggle: true, status: "DISABLED", enabled: false, installed: false, restartRequired: false,
   options: [{ key: "count", kind: "int", default: 3, value: 3, min: 1, max: 10 }], reasons: [], ...patch,
 });
 

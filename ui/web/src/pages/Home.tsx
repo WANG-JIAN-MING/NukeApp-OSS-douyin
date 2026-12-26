@@ -4,13 +4,19 @@ import { featureDesc, FeatureGroup, featureTitle } from "../components/Features"
 import { copy } from "../components/copy";
 import { TextDialog } from "../components/TextDialog";
 import { useApp } from "../context";
+import type { StringKey } from "../i18n/keys.gen";
 import {
   Badge, Dialog, Empty, Group, type IconName, NavRow, type Open, Page, ProfileCard, Progress, Row, SwitchRow, TextArea, TextField, useLayer, Version,
 } from "../nukeui";
 
-const CATEGORIES: Record<string, IconName> = {
-  chat: "chat", contact: "contact", group: "group", feed: "feed", ui: "ui", privacy: "privacy", misc: "misc", dev: "dev",
-};
+/** The order of the home page; each category has an icon of its name unless one is given here. */
+const SECTIONS: { title: StringKey; categories: string[] }[] = [
+  { title: "section_video", categories: ["feed", "playback", "quality", "video", "gestures", "danmaku", "ads"] },
+  { title: "section_social", categories: ["comments", "chat", "chat_extras", "sharing", "profile", "privacy"] },
+  { title: "section_app", categories: ["layout", "wellbeing", "system", "other"] },
+];
+const ICONS: Record<string, IconName> = { sharing: "share", profile: "user" };
+const iconOf = (category: string) => ICONS[category] ?? (category as IconName);
 export const LOADERS: Record<string, string> = { XPOSED82: "Xposed", LIBXPOSED102: "libxposed", ZYGISK: "Zygisk" };
 
 export function Home({ open }: { open: Open }) {
@@ -81,18 +87,14 @@ function Profile() {
   return <ProfileCard name={account.nick ?? t("app_name")} id={uid} avatar={account.avatar} onIdClick={() => store.notify(copy(uid) ? "web_copied" : "web_copy_failed")} />;
 }
 
-/** Three categories to a card, as in NukeApp. */
+/** Only categories that have features. */
 function Categories({ features, open }: { features: Feature[]; open: Open }) {
   const { t } = useApp();
-  const ids = [...new Set([...Object.keys(CATEGORIES), ...features.map((f) => f.category)])].filter((c) => features.some((f) => f.category === c));
-  const cards = Array.from({ length: Math.ceil(ids.length / 3) }, (_, i) => ids.slice(i * 3, i * 3 + 3));
-  return cards.map((card, i) => (
-    <Group key={card[0]} title={i === 0 ? t("web_tab_features") : undefined} lines={64}>
-      {card.map((c) => (
-        <NavRow
-          key={c} title={t.find(`category_${c}`) ?? c} icon={<Badge icon={CATEGORIES[c] ?? "misc"} />}
-          status={features.filter((f) => f.category === c).length} onClick={() => open(`category:${c}`)}
-        />
+  const count = (c: string) => features.filter((f) => f.category === c).length;
+  return SECTIONS.map(({ title, categories }) => ({ title, filled: categories.filter(count) })).filter(({ filled }) => filled.length > 0).map(({ title, filled }) => (
+    <Group key={title} title={t(title)} lines={64}>
+      {filled.map((c) => (
+        <NavRow key={c} title={t.find(`category_${c}`) ?? c} icon={<Badge icon={iconOf(c)} />} status={count(c)} onClick={() => open(`category:${c}`)} />
       ))}
     </Group>
   ));

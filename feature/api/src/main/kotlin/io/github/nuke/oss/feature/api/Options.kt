@@ -23,6 +23,9 @@ class StringOption(default: String, val maxLength: Int) : Option<String>(default
 
 class EnumOption<E : Enum<E>>(default: E, val values: List<E>) : Option<E>(default)
 
+/** Any number of [values], none included. */
+class EnumSetOption<E : Enum<E>>(default: Set<E>, val values: List<E>) : Option<Set<E>>(default)
+
 class StringListOption(val maxItems: Int) : Option<List<String>>(emptyList()) {
     init {
         require(maxItems > 0) { "maxItems must be positive" }
@@ -36,5 +39,7 @@ fun intOption(default: Int, range: IntRange): IntOption = IntOption(default, ran
 fun stringOption(default: String = "", maxLength: Int = 200): StringOption = StringOption(default, maxLength)
 
 inline fun <reified E : Enum<E>> enumOption(default: E): EnumOption<E> = EnumOption(default, enumValues<E>().toList())
+
+inline fun <reified E : Enum<E>> enumSetOption(vararg default: E): EnumSetOption<E> = EnumSetOption(default.toSet(), enumValues<E>().toList())
 
 fun stringListOption(maxItems: Int = 100): StringListOption = StringListOption(maxItems)

@@ -67,9 +67,9 @@ class ManagementEndpointsTest {
         override fun FeatureScope.install() = Unit
     }
 
-    private fun descriptor(id: String, requires: List<String> = emptyList()) = FeatureDescriptor(
-        id, Category.MISC, Stage.EARLY, listOf(ProcessKind.MAIN), true, listOf(OptionSpec("count", OptionKind.INT, emptyList())),
-        { Entry() }, { listOf<Option<*>>((it as Entry).count) }, requires,
+    private fun descriptor(id: String, requires: List<String> = emptyList(), on: Boolean = false) = FeatureDescriptor(
+        id, Category.OTHER, Stage.EARLY, listOf(ProcessKind.MAIN), true, listOf(OptionSpec("count", OptionKind.INT, emptyList())),
+        { Entry() }, { listOf<Option<*>>((it as Entry).count) }, requires, defaultEnabled = on,
     )
 
     private object Found : ClassQuery(1, {})
@@ -204,7 +204,7 @@ class ManagementEndpointsTest {
         assertEquals(1, f.length())
         val x = f.getJSONObject(0)
         assertEquals("misc.x", x.getString("id"))
-        assertEquals("misc", x.getString("category"))
+        assertEquals("other", x.getString("category"))
         assertEquals("DISABLED", x.getString("status"))
         val option = x.getJSONArray("options").getJSONObject(0)
         assertEquals(3, option.getInt("value"))
@@ -215,9 +215,21 @@ class ManagementEndpointsTest {
         val r = call("module.features.set", "id" to "misc.x", "enabled" to true)
         assertTrue(r.getBoolean("installed"))
         val stored = ConfigCodec.decode(File(tmp.root, "config.json").readText())
-        assertTrue(stored.features.getValue("misc.x").enabled)
+        assertEquals(true, stored.features.getValue("misc.x").enabled)
         call("module.options.set", "id" to "misc.x", "key" to "count", "value" to 7)
         assertEquals(FeatureSettings(true, mapOf("count" to 7L)), ConfigCodec.decode(File(tmp.root, "config.json").readText()).features["misc.x"])
+    }
+
+    @Test fun anOptionLeavesTheDefaultSwitchAlone() {
+        features = FeatureManager(
+            listOf(descriptor("misc.on", on = true)), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, { _, _, _ -> },
+        )
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, {})
+        assertTrue(call("module.options.set", "id" to "misc.on", "key" to "count", "value" to 7).getBoolean("enabled"))
+        assertEquals("[\"misc.on\"]", call("module.diagnostics.report").getJSONArray("enabledFeatures").toString())
+        val stored = ConfigCodec.decode(File(tmp.root, "config.json").readText())
+        assertEquals(FeatureSettings(null, mapOf("count" to 7L)), stored.features["misc.on"])
+        assertFalse(call("module.features.set", "id" to "misc.on", "enabled" to false).getBoolean("enabled"))
     }
 
     @Test fun systemFeatureCannotBeSet() {

@@ -80,7 +80,7 @@ class FeatureContractsTest {
 
     private fun manager(required: List<String> = emptyList(), optional: List<String> = emptyList(), hot: Boolean = true): FeatureManager {
         val d = FeatureDescriptor(
-            "a.x", Category.MISC, Stage.EARLY, listOf(ProcessKind.MAIN), hot, emptyList(), { entry }, { emptyList() },
+            "a.x", Category.OTHER, Stage.EARLY, listOf(ProcessKind.MAIN), hot, emptyList(), { entry }, { emptyList() },
             requiredContracts = required, optionalContracts = optional,
         )
         val config = ModuleConfig(1, emptyMap(), mapOf("a.x" to FeatureSettings(true, emptyMap())))

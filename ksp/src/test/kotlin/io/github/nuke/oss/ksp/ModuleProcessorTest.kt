@@ -37,13 +37,25 @@ class ModuleProcessorTest {
         assertTrue(index, index.contains("registry = \"io.github.nuke.oss.generated.feature.GeneratedFeatures\""))
     }
 
+    @Test fun multipleChoiceAndDefaultSwitchReachTheRegistry() {
+        val r = run("B.kt" to feature("misc.b", "class B", "enum class Mode { ALL, SOME }; val modes = enumSetOption(Mode.ALL)")
+            .replace("Category.OTHER)", "Category.OTHER, defaultEnabled = true)"))
+        assertTrue(r.errors.toString(), r.ok)
+        val generated = r.files.getValue(registry)
+        assertTrue(generated, generated.contains("OptionSpec(\"modes\", OptionKind.ENUM_SET, listOf(\"ALL\", \"SOME\"))"))
+        assertTrue(generated, generated.contains("defaultEnabled = true"))
+        val index = r.files.getValue("kotlin/io/github/nuke/oss/generated/index/FeatureIndex.kt")
+        assertTrue(index, index.contains("\"option_misc_b_modes_some\""))
+        assertTrue(index, index.contains("\\\"defaultEnabled\\\":true"))
+    }
+
     @Test fun classFeatureUsesItsConstructor() {
         val r = run(
             "B.kt" to """
                 package fixture
                 import io.github.nuke.oss.feature.api.*
                 import io.github.nuke.oss.runtime.annotation.*
-                @Feature(id = "misc.b", category = Category.MISC)
+                @Feature(id = "misc.b", category = Category.OTHER)
                 class B : FeatureEntry { val on = boolOption(); override fun FeatureScope.install() {} }
             """.trimIndent(),
         )
@@ -60,7 +72,7 @@ class ModuleProcessorTest {
     @Test fun varOptionFails() = assertError("misc.b", "fixture.B.on option must be a val", body = "var on = boolOption()")
 
     @Test fun optionsMustNameTheirKind() {
-        val message = "fixture.B.on option must be declared as BoolOption, IntOption, StringOption, EnumOption or StringListOption"
+        val message = "fixture.B.on option must be declared as BoolOption, IntOption, StringOption, EnumOption, EnumSetOption or StringListOption"
         assertError("misc.b", message, body = "val on: Option<Boolean> = boolOption()")
         assertError("misc.b", message, body = "val on: Option<*> = boolOption()")
     }
@@ -80,8 +92,8 @@ class ModuleProcessorTest {
 
     @Test fun classesGeneratedCodeCannotReachFail() {
         assertError("misc.b", "@Feature fixture.B must have a no-argument constructor", "open class B protected constructor()")
-        val r = run("B.kt" to feature("misc.b", "open class Outer { @Feature(id = \"misc.c\", category = Category.MISC) protected object C", "")
-            .replaceFirst("@Feature(id = \"misc.b\", category = Category.MISC)", "") + "}")
+        val r = run("B.kt" to feature("misc.b", "open class Outer { @Feature(id = \"misc.c\", category = Category.OTHER) protected object C", "")
+            .replaceFirst("@Feature(id = \"misc.b\", category = Category.OTHER)", "") + "}")
         assertTrue(r.errors.toString(), r.errors.any { it.contains("@Feature fixture.Outer.C must not be private or protected") })
     }
 
@@ -122,7 +134,7 @@ class ModuleProcessorTest {
         package fixture
         import io.github.nuke.oss.feature.api.*
         import io.github.nuke.oss.runtime.annotation.*
-        @Feature(id = "$id", category = Category.MISC)
+        @Feature(id = "$id", category = Category.OTHER)
         $modifier : FeatureEntry { $body
             override fun FeatureScope.install() {} }
     """.trimIndent()

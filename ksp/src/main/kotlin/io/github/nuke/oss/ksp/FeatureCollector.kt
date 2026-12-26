@@ -50,6 +50,7 @@ class FeatureCollector(private val logger: KSPLogger) {
             stage = enumName(arguments["stage"]),
             processes = (arguments["process"] as List<*>).map(::enumName).distinct(),
             hotToggle = arguments["hotToggle"] as Boolean,
+            defaultEnabled = arguments["defaultEnabled"] as Boolean,
             options = options,
             needs = needs,
         )
@@ -83,7 +84,7 @@ class FeatureCollector(private val logger: KSPLogger) {
         val kind = OPTION_KINDS[typeName]
         if (kind == null) {
             if (typeName == "${Names.API_PACKAGE}.Option") {
-                fail("$owner.$name option must be declared as BoolOption, IntOption, StringOption, EnumOption or StringListOption", property)
+                fail("$owner.$name option must be declared as BoolOption, IntOption, StringOption, EnumOption, EnumSetOption or StringListOption", property)
             }
             return null
         }
@@ -96,7 +97,7 @@ class FeatureCollector(private val logger: KSPLogger) {
             // A getter would return a new option on every read.
             fail("$owner.$name option must be stored, not computed by a getter", property)
         }
-        val values = if (kind == "ENUM") enumValues(type) else emptyList()
+        val values = if (kind == "ENUM" || kind == "ENUM_SET") enumValues(type) else emptyList()
         if (values == null) fail("$owner.$name enum option needs a Kotlin enum type", property)
         return OptionModel(name, Names.optionKey(name), kind, values.orEmpty())
     }
@@ -114,6 +115,7 @@ class FeatureCollector(private val logger: KSPLogger) {
             "IntOption" to "INT",
             "StringOption" to "STRING",
             "EnumOption" to "ENUM",
+            "EnumSetOption" to "ENUM_SET",
             "StringListOption" to "STRING_LIST",
         ).mapKeys { "${Names.API_PACKAGE}.${it.key}" }
     }

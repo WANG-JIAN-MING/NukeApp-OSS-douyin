@@ -31,7 +31,7 @@ class FeatureRulesTest {
 
     @Test fun stringsCoverFeatureOptionsAndValues() {
         val f = FeatureModel(
-            "chat.x", "a.X", true, "CHAT", "EARLY", listOf("MAIN"), false,
+            "chat.x", "a.X", true, "CHAT", "EARLY", listOf("MAIN"), false, false,
             listOf(OptionModel("mode", "mode", "ENUM", listOf("ON")), OptionModel("on", "on", "BOOL", emptyList())),
         )
         assertEquals(

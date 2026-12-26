@@ -3,7 +3,7 @@ import { mount } from "../App";
 import { BridgeFailure, type Bridge } from "../bridge/client";
 import type { Diagnostics, Endpoints, Feature, FeatureOption, Json, LockReason, McpState, Queries, Settings } from "../bridge/protocol";
 
-// A simulated module for `npm run dev`. Query parameters: theme=dark, empty, fail, damaged, standalone, and
+// A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, and
 // open=<text>|<text>…, which clicks the topmost button with each text in turn.
 const query = new URLSearchParams(location.search);
 const listeners = new Map<string, (params: unknown) => void>();
@@ -22,19 +22,21 @@ let features: Feature[] = query.has("empty") ? [] : [
     { key: "only_groups", kind: "bool", default: false, value: true },
     { key: "delay", kind: "int", default: 3, value: 5, min: 0, max: 60 },
     { key: "mode", kind: "enum", default: "ALL", value: "ALL", values: ["ALL", "MENTIONS"] },
+    { key: "marks", kind: "enum_set", default: [], value: ["RED"], values: ["RED", "GREEN", "BLUE"] },
     { key: "keywords", kind: "string_list", default: [], value: ["alpha", "beta"], maxItems: 5 },
   ] },
   { ...base, id: "chat.keep_recalled", category: "chat", hotToggle: false, status: "AVAILABLE", enabled: true, restartRequired: true },
-  { ...base, id: "group.anti_recall", category: "group", status: "LOCKED_QUERY", enabled: false, reasons: chain },
+  { ...base, id: "sharing.trim_panel", category: "sharing", status: "LOCKED_QUERY", enabled: false, reasons: chain },
   { ...base, id: "feed.auto_like", category: "feed", status: "LOCKED_FAILURE", enabled: true },
-  { ...base, id: "ui.hide_banner", category: "ui", status: "DISABLED", enabled: false },
+  { ...base, id: "layout.hide_banner", category: "layout", status: "DISABLED", enabled: false },
+  ...["playback", "quality", "video", "gestures", "danmaku", "ads", "comments", "chat_extras", "profile", "wellbeing", "system", "other"].map((category): Feature => ({ ...base, id: `${category}.sample`, category, status: "DISABLED", enabled: false })),
   { ...base, id: "privacy.hide_typing", category: "privacy", status: "PENDING", enabled: true },
 ];
-let settings: Settings = { language: "system", developerMode: false, haptics: false };
+let settings: Settings = { language: (query.get("lang") ?? "system") as Settings["language"], developerMode: false, haptics: false };
 let diagnostics: Diagnostics = { safeMode: false, safeModeNextStart: false, failures: query.has("empty") ? [] : [{
   ownerType: "FEATURE", ownerId: "feed.auto_like", phase: "BEFORE_CALLBACK", errorClass: "java.lang.NoSuchMethodError", message: "x",
   stackTrace: `java.lang.NoSuchMethodError: ${"com.example.VeryLongClassName".repeat(6)}\n${"\tat a.b.C.d(C.kt:1)\n".repeat(30)}`,
-  timestamp: Date.now(), hostVersion: "9.2.0", process: "com.ss.android.ugc.aweme",
+  timestamp: Date.now(), hostVersion: "39.8.0", process: "com.ss.android.ugc.aweme",
 }] };
 
 const token = { allow: [], deny: [], callsPerMinute: 60, createdAt: Date.now(), valid: true };
@@ -120,9 +122,9 @@ const bridge = {
     if (query.has("fail")) throw new BridgeFailure("TIMEOUT", "No answer to ui.init");
     if (method === "ui.init") {
       return {
-        mode: query.has("standalone") ? "standalone" : "host", language: settings.language, strings: settings.language === "zh-Hant" ? strings.hant : strings.hans,
+        mode: query.has("standalone") ? "standalone" : "host", language: settings.language, strings: strings[settings.language === "system" ? "zh-Hans" : settings.language],
         theme: query.get("theme") ?? "light", insets: { top: 24, bottom: 16 },
-        info: { version: "0.1.0", buildId: "0.1.0+1-2cab10d", buildType: "mock", loader: "ZYGISK", framework: "Zygisk/LSPlant", frameworkApi: 0, hostVersion: "9.2.0",
+        info: { version: "0.1.0", buildId: "0.1.0+1-2cab10d", buildType: "mock", loader: "ZYGISK", framework: "Zygisk/LSPlant", frameworkApi: 0, hostVersion: "39.8.0",
           zygiskRecord: "pre_ok\nclassloader_ok\nnatives_registered\nartifacts_written\nbootstrap_returned" },
       };
     }

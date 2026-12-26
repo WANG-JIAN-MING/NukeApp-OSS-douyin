@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Feature, FeatureOption, Json } from "../bridge/protocol";
 import { useApp } from "../context";
-import { Dialog, Group, NavRow, SelectRow, SwitchRow, TextArea, TextField } from "../nukeui";
+import { CheckRow, Dialog, Group, NavRow, SelectRow, SwitchRow, TextArea, TextField } from "../nukeui";
 
 const same = (a: Json, b: Json) => JSON.stringify(a) === JSON.stringify(b);
 const linesOf = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -45,12 +45,35 @@ function OptionRow({ featureId, option, onChange, onOpen }: { featureId: string;
     case "enum": return <SelectRow title={title} subtitle={subtitle} value={option.value} onChange={onChange} options={option.values.map((v) => ({ value: v, text: choice(v) }))} />;
     case "int": return <NavRow title={title} subtitle={subtitle} status={option.value} onClick={onOpen} />;
     case "string": return <NavRow title={title} subtitle={subtitle} status={option.value || t("web_option_empty")} onClick={onOpen} />;
+    case "enum_set": return <NavRow title={title} subtitle={subtitle} status={t("web_option_chosen", option.value.length)} onClick={onOpen} />;
     case "string_list": return <NavRow title={title} subtitle={subtitle} status={t("web_option_entries", option.value.length)} onClick={onOpen} />;
   }
 }
 
-/** Numbers, texts and lists have a dialog of their own, which stands in for the first one. */
-function Editor({ featureId, option, onChange, onClose }: { featureId: string; option: FeatureOption; onChange(value: Json): void; onClose(): void }) {
+interface EditorProps<O> { featureId: string; option: O; onChange(value: Json): void; onClose(): void }
+
+/** Every option without a switch or a menu has a dialog of its own, which stands in for the first one. */
+const Editor = ({ option, ...rest }: EditorProps<FeatureOption>) =>
+  option.kind === "enum_set" ? <ChoiceEditor option={option} {...rest} /> : <TextEditor option={option} {...rest} />;
+
+function ChoiceEditor({ featureId, option, onChange, onClose }: EditorProps<Extract<FeatureOption, { kind: "enum_set" }>>) {
+  const { t } = useApp();
+  const { title, subtitle, choice } = useTexts(featureId, option);
+  const [chosen, setChosen] = useState(option.value);
+  // In the order of the choices, so that ticking back and forth is no change.
+  const toggle = (v: string, on: boolean) => setChosen((all) => option.values.filter((x) => (x === v ? on : all.includes(x))));
+  return (
+    <Dialog
+      title={title} onClose={onClose}
+      actions={[{ text: t("web_cancel") }, { text: t("web_confirm"), tone: "accent", disabled: same(chosen, option.value), run: () => onChange(chosen) }]}
+    >
+      {subtitle && <p className="nk-hint">{subtitle}</p>}
+      <Group>{option.values.map((v) => <CheckRow key={v} title={choice(v)} on={chosen.includes(v)} onChange={(on) => toggle(v, on)} />)}</Group>
+    </Dialog>
+  );
+}
+
+function TextEditor({ featureId, option, onChange, onClose }: EditorProps<Exclude<FeatureOption, { kind: "enum_set" }>>) {
   const { t } = useApp();
   const { title, subtitle } = useTexts(featureId, option);
   const [text, setText] = useState(Array.isArray(option.value) ? option.value.join("\n") : String(option.value));

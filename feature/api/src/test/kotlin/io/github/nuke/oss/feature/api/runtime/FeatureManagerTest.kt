@@ -83,9 +83,10 @@ class FeatureManagerTest {
         process: ProcessKind = ProcessKind.MAIN,
         requires: List<String> = emptyList(),
         optional: List<String> = emptyList(),
+        on: Boolean = false,
     ) = FeatureDescriptor(
-        id, Category.MISC, stage, listOf(process), hot, listOf(OptionSpec("flag", OptionKind.BOOL, emptyList())),
-        { entry }, { listOf<Option<*>>((it as Probe).flag) }, requires, optional,
+        id, Category.OTHER, stage, listOf(process), hot, listOf(OptionSpec("flag", OptionKind.BOOL, emptyList())),
+        { entry }, { listOf<Option<*>>((it as Probe).flag) }, requires, optional, defaultEnabled = on,
     )
 
     private fun manager(vararg d: FeatureDescriptor, process: ProcessKind? = ProcessKind.MAIN, safeMode: Boolean = false) =
@@ -93,6 +94,18 @@ class FeatureManagerTest {
 
     private fun enable(vararg ids: String, options: Map<String, Any?> = emptyMap()) {
         config = ModuleConfig(config.generation + 1, emptyMap(), ids.associateWith { FeatureSettings(true, options) })
+    }
+
+    @Test fun aFeatureThatIsOnByDefaultRunsUntilItIsSwitchedOff() {
+        val p = probe(); val off = probe()
+        val m = manager(descriptor("a.x", p, on = true), descriptor("a.off", off))
+        m.install(Stage.EARLY)
+        assertEquals(listOf(1, 0), listOf(p.installs, off.installs))
+        assertTrue(m.state("a.x").enabled)
+        config = ModuleConfig(1, emptyMap(), mapOf("a.x" to FeatureSettings(options = mapOf("flag" to true))))
+        assertTrue("an option alone is no switch", m.state("a.x").enabled)
+        config = ModuleConfig(2, emptyMap(), mapOf("a.x" to FeatureSettings(false)))
+        assertFalse(m.state("a.x").enabled)
     }
 
     @Test fun requiredFailureLocksTheFeature() {

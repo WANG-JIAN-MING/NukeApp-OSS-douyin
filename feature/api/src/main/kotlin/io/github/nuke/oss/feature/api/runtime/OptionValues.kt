@@ -2,6 +2,7 @@ package io.github.nuke.oss.feature.api.runtime
 
 import io.github.nuke.oss.feature.api.BoolOption
 import io.github.nuke.oss.feature.api.EnumOption
+import io.github.nuke.oss.feature.api.EnumSetOption
 import io.github.nuke.oss.feature.api.IntOption
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.OptionSpec
@@ -24,6 +25,12 @@ object OptionValues {
         is EnumOption<*> -> requireNotNull(option.values.firstOrNull { it.name == json }) {
             "Expected one of ${option.values.joinToString { it.name }}"
         }
+        is EnumSetOption<*> -> {
+            val names = requireNotNull(json as? List<*>) { "Expected a list" }
+            val unknown = names - option.values.map { it.name }.toSet()
+            require(unknown.isEmpty()) { "Expected any of ${option.values.joinToString { it.name }}" }
+            option.values.filterTo(LinkedHashSet()) { it.name in names }
+        }
         is StringListOption -> {
             val items = requireNotNull(json as? List<*>) { "Expected a list" }
             require(items.size <= option.maxItems) { "More than ${option.maxItems} items" }
@@ -33,7 +40,10 @@ object OptionValues {
 
     /** The stored value of [option], or its default when none is stored or the stored one is no longer valid. */
     fun <T> read(option: Option<T>, stored: Map<String, Any?>, key: String): T {
-        val json = stored[key] ?: return option.default
+        val json = stored[key].let { value ->
+            // A choice that a later version dropped must not undo the others.
+            if (option is EnumSetOption<*> && value is List<*>) value.filter { name -> option.values.any { it.name == name } } else value
+        } ?: return option.default
         return try {
             @Suppress("UNCHECKED_CAST") // parse returns the option's own value type.
             parse(option, json) as T
@@ -44,6 +54,7 @@ object OptionValues {
 
     fun toJson(option: Option<*>, value: Any?): Any = when (option) {
         is EnumOption<*> -> (value as Enum<*>).name
+        is EnumSetOption<*> -> option.values.filter { it in value as Set<*> }.map { it.name }
         else -> checkNotNull(value)
     }
 
@@ -59,7 +70,7 @@ object OptionValues {
                 put("max", option.range.last)
             }
             is StringOption -> put("maxLength", option.maxLength)
-            is EnumOption<*> -> put("values", spec.values)
+            is EnumOption<*>, is EnumSetOption<*> -> put("values", spec.values)
             is StringListOption -> put("maxItems", option.maxItems)
         }
     }

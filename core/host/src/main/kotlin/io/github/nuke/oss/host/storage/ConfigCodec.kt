@@ -10,14 +10,16 @@ import java.math.BigInteger
 
 class ConfigFormatException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** config.json: {"version":1,"generation":N,"global":{...},"features":{"<id>":{"enabled":b,"options":{...}}}}. */
+/** config.json: {"version":1,"generation":N,"global":{...},"features":{"<id>":{"enabled":b,"options":{...}}}}; "enabled" may be missing. */
 object ConfigCodec {
     private const val VERSION = 1
 
     fun encode(config: ModuleConfig): String {
         val features = JSONObject()
         for ((id, settings) in config.features) {
-            features.put(id, JSONObject().put("enabled", settings.enabled).put("options", JsonValues.toJson(settings.options)))
+            val entry = JSONObject().put("options", JsonValues.toJson(settings.options))
+            settings.enabled?.let { entry.put("enabled", it) }
+            features.put(id, entry)
         }
         return JSONObject()
             .put("version", VERSION)
@@ -41,7 +43,8 @@ object ConfigCodec {
         root.optJSONObject("features")?.let { all ->
             for (id in all.keys()) {
                 val entry = all.optJSONObject(id) ?: throw ConfigFormatException("features.$id is not an object")
-                val enabled = entry.opt("enabled") as? Boolean ?: throw ConfigFormatException("features.$id.enabled is missing")
+                val enabled = entry.opt("enabled")
+                if (enabled != null && enabled !is Boolean) throw ConfigFormatException("features.$id.enabled is not a boolean")
                 features[id] = FeatureSettings(enabled, entry.optJSONObject("options")?.let(JsonValues::fromJson) ?: emptyMap())
             }
         }

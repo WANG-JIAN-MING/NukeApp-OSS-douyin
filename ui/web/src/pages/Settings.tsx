@@ -9,6 +9,7 @@ export function Settings({ back }: { back(): void }) {
     { value: "system", text: t("web_language_system") },
     { value: "zh-Hans", text: t("web_language_hans") },
     { value: "zh-Hant", text: t("web_language_hant") },
+    { value: "en", text: t("web_language_en") },
   ];
   return (
     <Page title={t("web_tab_settings")} back={back} backLabel={t("web_back")}>
@@ -22,7 +23,7 @@ export function Settings({ back }: { back(): void }) {
               onChange={(haptics) => void store.setSettings({ haptics }).then(() => store.vibrate(true))}
             />
           </Group>
-          <Group title={t("category_dev")}>
+          <Group title={t("web_section_developer")}>
             <SwitchRow
               title={t("web_developer_mode")} subtitle={t("web_developer_mode_desc")} icon={<Badge icon="dev" />}
               on={s.developerMode} onChange={(developerMode) => void store.setSettings({ developerMode })}

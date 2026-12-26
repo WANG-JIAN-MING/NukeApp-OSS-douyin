@@ -12,10 +12,16 @@ annotation class Feature(
     val stage: Stage = Stage.EARLY,
     val process: Array<ProcessKind> = [ProcessKind.MAIN],
     val hotToggle: Boolean = false,
+    /** On until the user switches it off. */
+    val defaultEnabled: Boolean = false,
 )
 
 /** Feature categories of docs/07 section 9; each has the string key category_<name in lower case>. */
-enum class Category { CHAT, CONTACT, GROUP, FEED, UI, PRIVACY, MISC, DEV }
+enum class Category {
+    FEED, PLAYBACK, QUALITY, VIDEO, GESTURES, DANMAKU, ADS,
+    COMMENTS, CHAT, CHAT_EXTRAS, SHARING, PROFILE, PRIVACY,
+    LAYOUT, WELLBEING, SYSTEM, OTHER,
+}
 
 /** When a feature installs (docs/07 section 3). */
 enum class Stage { CRITICAL, EARLY, DEFERRED }

@@ -1,16 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="module_description">適用於抖音的Xposed模組</string>
-    <string name="category_chat">聊天</string>
-    <string name="category_contact">聯絡人</string>
-    <string name="category_group">群</string>
-    <string name="category_feed">空間動態</string>
-    <string name="category_ui">介面</string>
+    <string name="section_video">影片</string>
+    <string name="section_social">社交</string>
+    <string name="section_app">應用程式</string>
+    <string name="category_feed">推薦流</string>
+    <string name="category_playback">播放控制</string>
+    <string name="category_quality">畫質與快取</string>
+    <string name="category_video">影片頁面</string>
+    <string name="category_gestures">手勢與操作</string>
+    <string name="category_danmaku">彈幕</string>
+    <string name="category_ads">廣告</string>
+    <string name="category_comments">留言</string>
+    <string name="category_chat">訊息</string>
+    <string name="category_chat_extras">聊天玩法</string>
+    <string name="category_sharing">分享與轉發</string>
+    <string name="category_profile">個人主頁</string>
     <string name="category_privacy">隱私</string>
-    <string name="category_misc">其他</string>
-    <string name="category_dev">開發者工具</string>
+    <string name="category_layout">版面與顯示</string>
+    <string name="category_wellbeing">使用時間</string>
+    <string name="category_system">應用程式與系統</string>
+    <string name="category_other">其他</string>
     <string name="feature_system_settings_entry_title">設定入口</string>
     <string name="feature_system_settings_entry_desc">在抖音中開啟NukeApp-OSS的設定介面</string>
+    <string name="cap_account_get_title">讀取目前帳號</string>
+    <string name="cap_account_get_desc">讀取已登入帳號的編號和暱稱</string>
     <string name="settings_open_failed">無法開啟NukeApp-OSS設定介面</string>
     <string name="web_tab_features">功能</string>
     <string name="web_tab_diagnostics">診斷</string>
@@ -70,6 +84,7 @@
     <string name="web_language_system">跟隨系統</string>
     <string name="web_language_hans">简体中文</string>
     <string name="web_language_hant">繁體中文</string>
+    <string name="web_language_en">English</string>
     <string name="web_developer_mode">開發者模式</string>
     <string name="web_developer_mode_desc">顯示功能ID等偵錯資訊</string>
     <string name="web_config">設定備份</string>
@@ -145,7 +160,7 @@
     <string name="web_mcp_messages">讀取訊息內容</string>
     <string name="web_mcp_messages_desc">包括聊天記錄和新收到的訊息，內容會傳送給用戶端使用的 AI 服務</string>
     <string name="web_mcp_peers">只允許這些聊天</string>
-    <string name="web_mcp_peers_desc">每行一個群號，或以 u_ 開頭的好友 uid。留空表示全部聊天。</string>
+    <string name="web_mcp_peers_desc">每行一個聊天 ID。留空表示全部聊天。</string>
     <string name="web_mcp_peers_all">全部聊天</string>
     <string name="web_mcp_peers_some">%1$d 個聊天</string>
     <string name="web_mcp_peers_wrong">無法辨識：%1$s</string>
@@ -168,6 +183,6 @@
     <string name="web_export_done">已匯出</string>
     <string name="web_export_failed">匯出失敗</string>
     <string name="web_zygisk_record">Zygisk啟動記錄</string>
-    <string name="cap_account_get_title">讀取目前帳號</string>
-    <string name="cap_account_get_desc">讀取已登入帳號的編號和暱稱</string>
+    <string name="web_option_chosen">已選%1$d項</string>
+    <string name="web_section_developer">開發者工具</string>
 </resources>

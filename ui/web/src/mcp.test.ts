@@ -4,8 +4,8 @@ import { clientConfig, parsePeers } from "./mcp";
 test("conversations are read line by line", () => {
   expect(parsePeers("")).toEqual({ peers: null });
   expect(parsePeers(" \n ")).toEqual({ peers: null });
-  expect(parsePeers("12345\n\n u_AbC-1_x \n12345")).toEqual({ peers: [{ type: "GROUP", id: "12345" }, { type: "FRIEND", id: "u_AbC-1_x" }] });
-  for (const wrong of ["abc", "12 34", "u_", "-1", "u_a b"]) expect(parsePeers(`1\n${wrong}`)).toEqual({ wrong });
+  expect(parsePeers("12345\n\n 0:1:10001:10002 \n12345")).toEqual({ peers: [{ type: "GROUP", id: "12345" }, { type: "FRIEND", id: "0:1:10001:10002" }] });
+  for (const wrong of ["abc", "12 34", "0:", "-1", "0:1:a:b"]) expect(parsePeers(`1\n${wrong}`)).toEqual({ wrong });
 });
 
 test("the configuration can be pasted", () => {

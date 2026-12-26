@@ -19,7 +19,7 @@ class AggregateProcessorTest {
         package fixture.app
         import io.github.nuke.oss.feature.api.*
         import io.github.nuke.oss.runtime.annotation.*
-        @Feature(id = "$id", category = Category.DEV)
+        @Feature(id = "$id", category = Category.OTHER)
         object Local : FeatureEntry { override fun FeatureScope.install() {} }
     """.trimIndent()
 
@@ -36,8 +36,8 @@ class AggregateProcessorTest {
         val keys = run(local("dev.local")).files.getValue("resources/required-strings.txt").lines()
             .filterNot { it.startsWith("#") || it.isBlank() }
         assertEquals(keys.sorted(), keys)
-        assertTrue(keys.containsAll(listOf("feature_misc_library_title", "feature_dev_local_desc", "category_chat", "category_dev")))
-        assertEquals(8, keys.count { it.startsWith("category_") })
+        assertTrue(keys.containsAll(listOf("feature_misc_library_title", "feature_dev_local_desc", "category_chat", "category_chat_extras")))
+        assertEquals(17, keys.count { it.startsWith("category_") })
     }
 
     @Test fun catalogJsonListsFeaturesById() {

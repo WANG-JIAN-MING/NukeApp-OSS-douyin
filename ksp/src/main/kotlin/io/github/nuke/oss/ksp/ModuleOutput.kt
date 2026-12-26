@@ -63,7 +63,7 @@ object ModuleOutput {
             "{\"key\":${json(it.key)},\"kind\":${json(it.kind)},\"values\":${jsonArray(it.values)}}"
         }
         return "{\"id\":${json(f.id)},\"module\":${json(module)},\"category\":${json(f.category)},\"stage\":${json(f.stage)}," +
-            "\"process\":${jsonArray(f.processes)},\"hotToggle\":${f.hotToggle},\"options\":[$options]," +
+            "\"process\":${jsonArray(f.processes)},\"hotToggle\":${f.hotToggle},\"defaultEnabled\":${f.defaultEnabled},\"options\":[$options]," +
             "\"requires\":${jsonArray(f.needs.requires + f.needs.requiredContracts)}," +
             "\"optional\":${jsonArray(f.needs.optional + f.needs.optionalContracts)}}"
     }
@@ -75,6 +75,7 @@ object ModuleOutput {
         append("            stage = Stage.${f.stage},\n")
         append("            processes = listOf(${f.processes.joinToString(", ") { "ProcessKind.$it" }}),\n")
         append("            hotToggle = ${f.hotToggle},\n")
+        append("            defaultEnabled = ${f.defaultEnabled},\n")
         append("            options = listOf(${f.options.joinToString(", ") { o ->
             "OptionSpec(${literal(o.key)}, OptionKind.${o.kind}, ${list(o.values)})"
         }}),\n")

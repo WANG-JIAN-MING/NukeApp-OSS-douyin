@@ -9,8 +9,8 @@ import io.github.nuke.oss.runtime.annotation.GeneratedIndex
     features = ["misc.library"],
     strings = ["feature_misc_library_desc", "feature_misc_library_title"],
     catalog = [
-        "{\"id\":\"misc.library\",\"module\":\"library\",\"category\":\"MISC\",\"stage\":\"EARLY\"," +
-            "\"process\":[\"MAIN\"],\"hotToggle\":false,\"options\":[]}",
+        "{\"id\":\"misc.library\",\"module\":\"library\",\"category\":\"OTHER\",\"stage\":\"EARLY\"," +
+            "\"process\":[\"MAIN\"],\"hotToggle\":false,\"defaultEnabled\":false,\"options\":[]}",
     ],
     queryRegistry = "fixture.library.GeneratedQueries",
     queries = ["lib.Base", "lib.Derived", "lib.Extra", "lib.Unused"],

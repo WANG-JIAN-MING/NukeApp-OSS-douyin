@@ -44,7 +44,7 @@ class FeatureApiTest {
     @Test fun systemIsDecidedByTheIdPrefix() {
         assertFalse(descriptor.system)
         val system = FeatureDescriptor(
-            "system.settings_entry", Category.MISC, Stage.EARLY, listOf(ProcessKind.MAIN), false, emptyList(), { Sample }, { emptyList() },
+            "system.settings_entry", Category.OTHER, Stage.EARLY, listOf(ProcessKind.MAIN), false, emptyList(), { Sample }, { emptyList() },
         )
         assertTrue(system.system)
     }

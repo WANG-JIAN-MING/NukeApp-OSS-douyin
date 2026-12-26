@@ -5,6 +5,7 @@ import io.github.nuke.oss.feature.api.OptionKind
 import io.github.nuke.oss.feature.api.OptionSpec
 import io.github.nuke.oss.feature.api.boolOption
 import io.github.nuke.oss.feature.api.enumOption
+import io.github.nuke.oss.feature.api.enumSetOption
 import io.github.nuke.oss.feature.api.intOption
 import io.github.nuke.oss.feature.api.stringListOption
 import io.github.nuke.oss.feature.api.stringOption
@@ -20,6 +21,7 @@ class OptionValuesTest {
     private val text = stringOption("x", maxLength = 3)
     private val mode = enumOption(Mode.SOME)
     private val list = stringListOption(maxItems = 2)
+    private val modes = enumSetOption(Mode.SOME)
 
     @Test fun parsesEachKind() {
         assertEquals(true, OptionValues.parse(bool, true))
@@ -27,12 +29,15 @@ class OptionValuesTest {
         assertEquals("abc", OptionValues.parse(text, "abc"))
         assertEquals(Mode.ALL, OptionValues.parse(mode, "ALL"))
         assertEquals(listOf("a"), OptionValues.parse(list, listOf("a")))
+        assertEquals(setOf(Mode.ALL, Mode.SOME), OptionValues.parse(modes, listOf("SOME", "ALL")))
+        assertEquals(emptySet<Mode>(), OptionValues.parse(modes, emptyList<String>()))
     }
 
     @Test fun rejectsBadValues() {
         val bad: List<Pair<Option<*>, Any?>> = listOf(
             bool to "true", bool to null, int to 11, int to 1.5, int to Long.MAX_VALUE, int to (1L shl 32) + 5,
             text to "abcd", mode to "NONE", list to listOf("a", "b", "c"), list to listOf("a", 1), list to "a",
+            modes to listOf("NONE"), modes to listOf(1), modes to "ALL",
         )
         for ((option, value) in bad) {
             assertThrows("$option $value", IllegalArgumentException::class.java) { OptionValues.parse(option, value) }
@@ -46,7 +51,14 @@ class OptionValuesTest {
         assertEquals(7, OptionValues.read(int, mapOf("n" to 7L), "n"))
     }
 
+    @Test fun aChoiceThatIsGoneLeavesTheOthers() {
+        assertEquals(setOf(Mode.SOME), OptionValues.read(modes, emptyMap(), "m"))
+        assertEquals(emptySet<Mode>(), OptionValues.read(modes, mapOf("m" to emptyList<String>()), "m"))
+        assertEquals(setOf(Mode.ALL), OptionValues.read(modes, mapOf("m" to listOf("GONE", "ALL")), "m"))
+    }
+
     @Test fun jsonRoundTrips() {
+        assertEquals("in the order of the enum", listOf("ALL", "SOME"), OptionValues.toJson(modes, setOf(Mode.SOME, Mode.ALL)))
         assertEquals("ALL", OptionValues.toJson(mode, Mode.ALL))
         assertEquals(listOf("a"), OptionValues.toJson(list, listOf("a")))
         assertEquals(7, OptionValues.toJson(int, 7))
@@ -64,5 +76,9 @@ class OptionValuesTest {
         val l = OptionValues.schema(OptionSpec("l", OptionKind.STRING_LIST, emptyList()), list)
         assertEquals("string_list", l["kind"])
         assertEquals(2, l["maxItems"])
+        val s = OptionValues.schema(OptionSpec("s", OptionKind.ENUM_SET, listOf("ALL", "SOME")), modes)
+        assertEquals("enum_set", s["kind"])
+        assertEquals(listOf("SOME"), s["default"])
+        assertEquals(listOf("ALL", "SOME"), s["values"])
     }
 }

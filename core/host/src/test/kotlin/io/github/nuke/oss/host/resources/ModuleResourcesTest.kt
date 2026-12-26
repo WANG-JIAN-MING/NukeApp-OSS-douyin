@@ -22,6 +22,7 @@ class ModuleResourcesTest {
         assertEquals(system, ModuleResources.localeFor(UiLanguage.SYSTEM, system))
         assertEquals("Hant", ModuleResources.localeFor(UiLanguage.ZH_HANT, Locale.CHINA).script)
         assertEquals("Hans", ModuleResources.localeFor(UiLanguage.ZH_HANS, system).script)
+        assertEquals("en", ModuleResources.localeFor(UiLanguage.EN, system).language)
     }
 
     @Test fun systemLanguageHasNoOverride() {

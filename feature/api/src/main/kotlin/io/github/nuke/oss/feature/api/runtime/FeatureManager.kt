@@ -55,7 +55,7 @@ class FeatureManager(
     private val reached = HashSet<Stage>()
 
     // Features on since the host started; for those of another process this tells whether they run there.
-    private val onSinceStart = config().features.filterValues { it.enabled }.keys.toHashSet()
+    private val onSinceStart = byId.keys.filterTo(HashSet(), ::isEnabled)
 
     /** Keeps [ids] off until [unlock]; at startup these are the features with failure records. */
     fun lock(ids: Set<String>) {
@@ -227,7 +227,7 @@ class FeatureManager(
         return missing.firstOrNull { !it.isPending } ?: missing.firstOrNull()
     }
 
-    private fun isEnabled(id: String): Boolean = config().features[id]?.enabled == true
+    private fun isEnabled(id: String): Boolean = config().features[id]?.enabled ?: (byId[id]?.defaultEnabled == true)
 
     private fun isSystem(id: String): Boolean = id.startsWith(FeatureDescriptor.SYSTEM_PREFIX)
 

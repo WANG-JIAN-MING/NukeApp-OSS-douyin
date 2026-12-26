@@ -36,7 +36,7 @@ android {
     }
 
     androidResources {
-        localeFilters += listOf("b+zh+Hant", "en")
+        localeFilters += listOf("zh", "b+zh+Hant")
         additionalParameters += listOf("--allow-reserved-package-id", "--package-id", "0x79")
     }
 

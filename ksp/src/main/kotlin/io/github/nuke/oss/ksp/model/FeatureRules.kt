@@ -13,7 +13,7 @@ data class Shape(
     val implementsEntry: Boolean,
 )
 
-/** An option property; [kind] is an OptionKind name and [values] the enum value names for ENUM. */
+/** An option property; [kind] is an OptionKind name and [values] the enum value names for ENUM and ENUM_SET. */
 data class OptionModel(val property: String, val key: String, val kind: String, val values: List<String>)
 
 /** A feature as the processor collected it; [className] is the fully qualified name used in generated code. */
@@ -25,6 +25,7 @@ data class FeatureModel(
     val stage: String,
     val processes: List<String>,
     val hotToggle: Boolean,
+    val defaultEnabled: Boolean,
     val options: List<OptionModel>,
     val needs: Needs = Needs(),
 )

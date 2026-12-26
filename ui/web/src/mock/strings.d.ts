@@ -1,4 +1,4 @@
 declare module "virtual:strings" {
-  const strings: { hans: Record<string, string>; hant: Record<string, string> };
+  const strings: Record<"zh-Hans" | "zh-Hant" | "en", Record<string, string>>;
   export default strings;
 }

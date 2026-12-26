@@ -20,8 +20,9 @@ function mock(): Plugin {
         const text = (s: string) => s.replace(/\\'/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
         return Object.fromEntries([...xml.matchAll(/<string name="(\w+)"[^>]*>([^<]*)</g)].map((m) => [m[1], text(m[2]!)]));
       };
-      const hans = read("values");
-      return `export default ${JSON.stringify({ hans, hant: { ...hans, ...read("values-b+zh+Hant") } })}`;
+      const en = read("values");
+      const all = { en, "zh-Hans": { ...en, ...read("values-zh") }, "zh-Hant": { ...en, ...read("values-b+zh+Hant") } };
+      return `export default ${JSON.stringify(all)}`;
     },
   };
 }

@@ -19,7 +19,7 @@ import io.github.nuke.oss.ui.R as UiR
 import java.lang.reflect.Method
 
 /** Opens the settings page inside the host (docs/10 section 2). Uses framework classes only, so no query can break it. */
-@Feature(id = "system.settings_entry", category = Category.MISC)
+@Feature(id = "system.settings_entry", category = Category.SYSTEM)
 class SettingsEntry : FeatureEntry {
     override fun FeatureScope.install() {
         val launcher = SettingsLauncher(::failed) { activity, onClosed ->
