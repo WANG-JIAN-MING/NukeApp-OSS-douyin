@@ -26,6 +26,8 @@ include(
     ":core:host",
     ":i18n",
     ":query",
+    ":protocol:codec",
+    ":protocol:transport",
     ":capability:api",
     ":capability:runtime",
     ":capability:impl",

@@ -43,6 +43,9 @@ NukeApp-OSS/
 │  └─ src/main/res/{values,values-zh,values-b+zh+Hant}/strings.xml
 ├─ query/                                 :query  Android library（DexKit）
 │  └─ io/github/nuke/oss/query/{scan,resolve,cache}，查询定义在 io/github/nuke/oss/query/defs/
+├─ protocol/
+│  ├─ codec/                              :protocol:codec  纯 JVM：Protobuf 线格式、动态消息、JSON 映射
+│  └─ transport/                          :protocol:transport  Android library：借抖音的 IM SDK 收发
 ├─ capability/
 │  ├─ api/                                :capability:api  纯 JVM：契约、共享模型、客户端接口、处理器 SPI
 │  │  └─ io/github/nuke/oss/capability/{client,spi,model,spec/<领域>}
@@ -81,9 +84,11 @@ NukeApp-OSS/
 | `:core:host` | Android | 模块资源；宿主代码身份；宿主服务定位；生命周期与首帧；文件存储；隐藏 API 豁免 | core:runtime、i18n | 无 |
 | `:i18n` | Android | 全部字符串资源；`Strings` 门面；生成的键名 → 资源 ID 表 | 无 | 无 |
 | `:query` | Android | 查询定义（公开）；DexKit 执行、缓存、结果解析（internal） | core:runtime、core:host | DexKit |
+| `:protocol:codec` | JVM | Protobuf 线格式读写、动态消息、JSON 映射、输入上限 | 无 | 无（`org.json` 为 compileOnly） |
+| `:protocol:transport` | Android | 经抖音的 IM SDK 发送原始请求、关联回包；禁止的命令 | protocol:codec、core:runtime、core:host、query | 无 |
 | `:capability:api` | JVM | 能力与事件契约、共享模型、客户端接口（`client`）、处理器 SPI（`spi`：`Handler`、`Reply`、`HandlerContext`、`EventSink`）、调用方身份、错误码 | core:runtime | 无（`org.json` 为 compileOnly） |
 | `:capability:runtime` | JVM | 客户端实现、拦截器、路由、调度、事件总线、JSON 动态入口 | capability:api、core:runtime | 无 |
-| `:capability:impl` | Android | 能力处理器与事件源 | capability:api、core:runtime、core:host、query | 无 |
+| `:capability:impl` | Android | 能力处理器与事件源 | capability:api、core:runtime、core:host、query、protocol:codec、protocol:transport | 无 |
 | `:feature:api` | Android | 功能框架：`FeatureEntry`、`FeatureScope`、选项 DSL、`FeatureDescriptor` | capability:api、core:runtime、core:host、query、i18n | 无 |
 | `:feature` | Android | 全部用户功能 | feature:api（及其传递依赖） | 无 |
 | `:mcp` | JVM | MCP JSON-RPC、Streamable HTTP、鉴权、工具映射 | capability:api、core:runtime | 无 |
@@ -98,7 +103,8 @@ NukeApp-OSS/
 - `:mcp`、`:ui` 不得依赖 `:capability:impl`、`:feature`。
 - 只有 `:core:loader` 引用 `de.robv.android.xposed.*` 与 `io.github.libxposed.*`；`:app` 的编译类路径里也不出现它们。
 - 只有 `:app` 依赖 `:capability:runtime` 并完成组装。
-- 纯 JVM 模块（`:core:runtime`、`:capability:api`、`:capability:runtime`、`:mcp`）不得引用 `android.*`（编译器即可保证）。
+- 只有 `:capability:impl` 使用协议层。
+- 纯 JVM 模块（`:core:runtime`、`:protocol:codec`、`:capability:api`、`:capability:runtime`、`:mcp`）不得引用 `android.*`（编译器即可保证）。
 - 库模块不读取 `:app` 的 `BuildConfig`；构建身份、日志、平台服务都经显式接口传入。
 
 ### 如何保证
