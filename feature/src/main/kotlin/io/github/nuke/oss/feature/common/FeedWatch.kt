@@ -1,0 +1,58 @@
+package io.github.nuke.oss.feature.common
+
+import io.github.nuke.oss.feature.api.FeatureScope
+import io.github.nuke.oss.feature.api.after
+import io.github.nuke.oss.feature.api.before
+import io.github.nuke.oss.host.reflect.Members
+import io.github.nuke.oss.query.defs.FeedQueries
+import io.github.nuke.oss.query.defs.PlayerQueries
+import io.github.nuke.oss.runtime.hook.Outcome
+import io.github.nuke.oss.runtime.hook.arg
+import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Follows the list of videos. [onVideo] gets each video that the user comes to, once, though both the player and the list
+ * tell of it. Needs [FeedQueries.VideoChanged] and [FeedQueries.PageSelected].
+ */
+internal fun FeatureScope.watchFeed(onVideo: (video: Any, id: String?) -> Unit): Pager {
+    val type = queries.method(FeedQueries.VideoChanged).parameterTypes[0]
+    val last = AtomicReference<String?>()
+    val pager = Pager()
+    fun deliver(video: Any?) {
+        if (video == null || !type.isInstance(video)) return
+        val id = Members.serializedOrNull(video, "aweme_id") as? String
+        if (id == null || last.getAndSet(id) != id) onVideo(video, id)
+    }
+    after(FeedQueries.VideoChanged) { if (outcome is Outcome.Returned) deliver(args[0]) }
+    after(FeedQueries.PageSelected) {
+        val view = receiver ?: return@after
+        pager.seen(view)
+        if (outcome is Outcome.Returned) deliver(Members.callOrNull(view, "getAdapter")?.let { Members.callOrNull(it, "getItem", arg<Int>(0)) })
+    }
+    return pager
+}
+
+/** The list of videos that the user saw last. */
+internal class Pager {
+    @Volatile private var last: WeakReference<Any>? = null
+
+    fun seen(view: Any) {
+        if (last?.get() !== view) last = WeakReference(view)
+    }
+
+    /** Main thread. Moves on by one video, as smoothly as Douyin itself does; does nothing before the first one. */
+    fun next() {
+        val view = last?.get() ?: return
+        val page = Members.callOrNull(view, "getCurrentItem") as? Int ?: return
+        Members.callOrNull(view, "setCurrentItemWithDefaultVelocityOpt", page + 1)
+    }
+}
+
+/** [listener] gets the id of the video, its position and its length in ms, on any thread. Needs [PlayerQueries.Progress]. */
+internal fun FeatureScope.watchProgress(listener: (id: String?, position: Long, length: Long) -> Unit) {
+    val idFirst = queries.method(PlayerQueries.Progress).parameterTypes[0] == String::class.java
+    before(PlayerQueries.Progress) {
+        if (idFirst) listener(args[0] as String?, arg(1), arg(2)) else listener(args[2] as String?, arg(0), arg(1))
+    }
+}

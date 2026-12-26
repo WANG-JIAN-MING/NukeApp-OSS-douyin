@@ -17,7 +17,7 @@ internal class VideoFacts(private val video: Any) {
 
     /** Seconds since the epoch. */
     val createdAt: Long? get() = number(video, "create_time")?.takeIf { it > 0 }
-    val durationMs: Long? get() = number(file, "duration")
+    val durationMs: Long? get() = number(file, "duration") ?: number(video, "duration")
     val likes: Long? get() = number(counts, "digg_count")
     val comments: Long? get() = number(counts, "comment_count")
     val collects: Long? get() = number(counts, "collect_count")

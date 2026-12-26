@@ -1,6 +1,8 @@
 package io.github.nuke.oss.query.defs
 
 import io.github.nuke.oss.query.ClassQuery
+import io.github.nuke.oss.query.HostClass
+import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.runtime.annotation.DependsOn
@@ -71,4 +73,37 @@ object FeedQueries {
     object PanelContent : MethodsQuery(version = 1, count = 1..4, find = {
         matcher { usingStrings("ConfigModuleRepoResult(resultType=", ", modules=", ", dataVersion=") }
     })
+
+    /** The player goes on to another video, the first argument. */
+    object VideoChanged : MethodQuery(version = 1, {
+        matcher {
+            paramTypes(AWEME, "java.lang.String")
+            usingStrings("onAwemeChanged: from:", ", aweme_id: ")
+        }
+    })
+
+    /** The list of videos rests on a page: its number, whether it moves smoothly, whether always, how fast. */
+    object PageSelected : MethodQuery(version = 1, {
+        matcher {
+            paramTypes("int", "boolean", "boolean", "int")
+            usingStrings("mCurItem=", "setCurrentItemInternal()", "onPageSelected()")
+        }
+    })
+
+    /** A page of videos: it gets them, the list on the screen changes, and the step that waited for the server goes on. */
+    object VideoPage : HostClass("com.ss.android.ugc.aweme.feed.model.FeedItemList")
+    object SetVideos : HostMethod("com.ss.android.ugc.aweme.feed.model.FeedItemList", "void setItems(java.util.List)")
+    object VideosChanged : MethodQuery(version = 1, {
+        matcher { usingStrings(" notifyDataSetChanged() begin eventType: ", " pageType ", "AbstractFeedAdapter") }
+    })
+    object VideosLoaded : MethodQuery(version = 1, {
+        matcher {
+            declaredClass { usingEqStrings("feed_items_is_null_or_empty, result = ") }
+            usingEqStrings("call to 'resume' before 'invoke' with coroutine")
+        }
+    })
+
+    /** The bar with the buttons at the right of a video, and the outermost view of a video. */
+    object ButtonBar : HostClass("com.ss.android.ugc.aweme.feed.ui.FeedRightScaleView")
+    object TouchVideo : HostMethod("com.ss.android.ugc.aweme.ad.feed.VideoViewHolderRootView", "boolean dispatchTouchEvent(android.view.MotionEvent)")
 }

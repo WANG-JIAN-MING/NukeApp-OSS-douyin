@@ -9,10 +9,10 @@ import java.util.concurrent.ConcurrentHashMap
  * Finds the object of [type] that Douyin has wrapped in objects of its own, whose field names change with every
  * obfuscation. The way to it is remembered per class of wrapper.
  */
-internal class ObjectSearch(private val type: Class<*>) {
+internal class ObjectSearch(private val type: Class<*>, private val depth: Int = 3) {
     private val paths = ConcurrentHashMap<Class<*>, Optional<List<Field>>>()
 
-    /** [holder] itself if it is one; null when there is none up to [DEPTH] objects deep. */
+    /** [holder] itself if it is one; null when there is none up to [depth] objects deep. */
     fun find(holder: Any?): Any? {
         if (holder == null || type.isInstance(holder)) return holder
         paths[holder.javaClass]?.orElse(null)?.let { path -> follow(holder, path)?.let { return it } }
@@ -26,7 +26,7 @@ internal class ObjectSearch(private val type: Class<*>) {
 
     private fun search(holder: Any): List<Field>? {
         var level = listOf(holder to emptyList<Field>())
-        repeat(DEPTH) {
+        repeat(depth) {
             val next = ArrayList<Pair<Any, List<Field>>>()
             for ((owner, path) in level) {
                 for (field in fieldsOf(owner.javaClass)) {
@@ -47,7 +47,6 @@ internal class ObjectSearch(private val type: Class<*>) {
     private fun isPlatform(type: Class<*>) = PLATFORM.any(type.name::startsWith)
 
     private companion object {
-        const val DEPTH = 3
         val PLATFORM = listOf("java.", "android.", "kotlin.")
     }
 }

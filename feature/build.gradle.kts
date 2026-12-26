@@ -12,4 +12,6 @@ android {
 
 dependencies {
     implementation(project(":feature:api"))
+    // android.jar's org.json is an empty stub in unit tests.
+    testImplementation(libs.json)
 }
