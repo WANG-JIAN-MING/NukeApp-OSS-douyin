@@ -25,6 +25,12 @@
     <string name="feature_system_settings_entry_desc">在抖音中開啟NukeApp-OSS的設定介面</string>
     <string name="cap_account_get_title">讀取目前帳號</string>
     <string name="cap_account_get_desc">讀取已登入帳號的編號和暱稱</string>
+    <string name="cap_contact_list_friends_title">列出好友</string>
+    <string name="cap_contact_list_friends_desc">讀取互相追蹤的好友：名稱、頭像和連續聊天天數</string>
+    <string name="cap_group_list_title">列出群組</string>
+    <string name="cap_group_list_desc">讀取已加入的群組：名稱和頭像</string>
+    <string name="cap_message_send_title">傳送訊息</string>
+    <string name="cap_message_send_desc">向好友或群組傳送文字和圖片</string>
     <string name="feature_gestures_disable_double_tap_like_title">停用雙擊點讚</string>
     <string name="feature_gestures_disable_double_tap_like_desc">雙擊影片時不再點讚</string>
     <string name="feature_quality_force_high_title">維持高畫質模式</string>

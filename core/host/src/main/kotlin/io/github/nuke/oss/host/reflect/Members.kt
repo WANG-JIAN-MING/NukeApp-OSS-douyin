@@ -9,46 +9,60 @@ import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Reads members of host objects by name, for classes whose names are obfuscated while their members are not. Found
+ * Reads and calls members of host objects by name, for classes whose names are obfuscated while their members are not. Found
  * members are remembered per class for as long as the class exists.
  */
 object Members {
     private class Known {
-        val methods = ConcurrentHashMap<String, Optional<Method>>()
+        val methods = ConcurrentHashMap<String, List<Method>>()
         val fields = ConcurrentHashMap<String, Optional<Field>>()
     }
 
     private val known = WeakHashMap<Class<*>, Known>()
 
-    /** Calls [name] without arguments, public or not, inherited or not. Throws what the host's method throws. */
-    fun call(owner: Any, name: String): Any? {
-        val method = methodOrNull(owner, name) ?: throw NoSuchMethodException("${owner.javaClass.name}.$name()")
-        return invoke(method, owner)
+    /**
+     * Calls the method [name] that takes [arguments], public or not, inherited or not; the class itself comes before its
+     * parents. Throws what the host's method throws.
+     */
+    fun call(owner: Any, name: String, vararg arguments: Any?): Any? {
+        val method = methodOrNull(owner, name, arguments) ?: throw NoSuchMethodException("${owner.javaClass.name}.$name with ${arguments.size} arguments")
+        return invoke(method, owner, arguments)
     }
 
     /** The same, but null when there is no such method. */
-    fun callOrNull(owner: Any, name: String): Any? = methodOrNull(owner, name)?.let { invoke(it, owner) }
+    fun callOrNull(owner: Any, name: String, vararg arguments: Any?): Any? = methodOrNull(owner, name, arguments)?.let { invoke(it, owner, arguments) }
 
     /** The value of the field [name]; null when it is null or there is no such field. */
-    fun fieldOrNull(owner: Any, name: String): Any? =
-        knownOf(owner.javaClass).fields.getOrPut(name) { Optional.ofNullable(findField(owner.javaClass, name)) }.orElse(null)?.get(owner)
+    fun fieldOrNull(owner: Any, name: String): Any? = fieldNamed(owner, name)?.get(owner)
 
-    private fun methodOrNull(owner: Any, name: String): Method? =
-        knownOf(owner.javaClass).methods.getOrPut(name) { Optional.ofNullable(findMethod(owner.javaClass, name)) }.orElse(null)
+    /** Throws NoSuchFieldException when there is no field [name]. */
+    fun set(owner: Any, name: String, value: Any?) {
+        val field = fieldNamed(owner, name) ?: throw NoSuchFieldException("${owner.javaClass.name}.$name")
+        field.set(owner, value)
+    }
 
-    private fun invoke(method: Method, owner: Any): Any? = try {
-        method.invoke(owner)
+    private fun fieldNamed(owner: Any, name: String): Field? =
+        knownOf(owner.javaClass).fields.getOrPut(name) { Optional.ofNullable(findField(owner.javaClass, name)) }.orElse(null)
+
+    private fun methodOrNull(owner: Any, name: String, arguments: Array<out Any?>): Method? =
+        knownOf(owner.javaClass).methods.getOrPut("$name/${arguments.size}") { findMethods(owner.javaClass, name, arguments.size) }
+            .firstOrNull { method -> method.parameterTypes.indices.all { accepts(method.parameterTypes[it], arguments[it]) } }?.apply { isAccessible = true }
+
+    private fun accepts(type: Class<*>, value: Any?): Boolean =
+        if (value == null) !type.isPrimitive else type.kotlin.javaObjectType.isInstance(value)
+
+    private fun invoke(method: Method, owner: Any, arguments: Array<out Any?>): Any? = try {
+        method.invoke(owner, *arguments)
     } catch (e: InvocationTargetException) {
         throw e.targetException
     }
 
     private fun knownOf(type: Class<*>): Known = synchronized(known) { known.getOrPut(type, ::Known) }
 
-    private fun findMethod(type: Class<*>, name: String): Method? =
-        (superclasses(type).flatMap { it.declaredMethods.asSequence() }.filter { it.name == name && it.parameterCount == 0 }
+    private fun findMethods(type: Class<*>, name: String, count: Int): List<Method> =
+        (superclasses(type).flatMap { it.declaredMethods.asSequence() } + type.methods).filter { it.name == name && it.parameterCount == count }.toList()
             // A bridge method leads to the same code with a wider type.
-            .minByOrNull { it.isBridge } ?: type.methods.firstOrNull { it.name == name && it.parameterCount == 0 })
-            ?.apply { isAccessible = true }
+            .sortedBy { it.isBridge }
 
     private fun findField(type: Class<*>, name: String): Field? =
         superclasses(type).flatMap { it.declaredFields.asSequence() }.firstOrNull { it.name == name && !Modifier.isStatic(it.modifiers) }

@@ -111,6 +111,9 @@ class QueryRunner(private val nodes: List<QueryNode>, private val resolver: Reso
         override fun className(query: ClassQuery): String = Descriptors.className(result(query))
         override fun descriptor(query: MethodQuery): String = result(query)
         override fun descriptor(query: FieldQuery): String = result(query)
+        override fun ownerOf(query: MethodQuery): String = Descriptors.member(result(query)).owner
+        override fun parametersOf(query: MethodQuery): List<String> = Descriptors.member(result(query)).parameters.orEmpty()
+        override fun returnTypeOf(query: MethodQuery): String = Descriptors.member(result(query)).type
 
         private fun result(query: Query): String {
             val id = nodes.firstOrNull { it.query === query }?.id

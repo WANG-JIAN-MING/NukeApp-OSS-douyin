@@ -150,7 +150,7 @@ class ApplicationLoaderProfile : LoaderProfile {
             val mcpFile = AtomicFile(File(dir, "mcp.json"))
             val mcpStore = McpStore({ if (main) mcpFile.read() else null }, { text -> mcpFile.update { text } }, System::currentTimeMillis)
             // Capabilities act for the account, which only the main process has.
-            val services = DouyinHostServices(hostLoader)
+            val services = DouyinHostServices(File(dir, "files"), hostLoader)
             val contracts = CapabilityHost(
                 ModuleCatalog.capabilities, ModuleCatalog.events, if (main) ModuleCatalog.handlers else emptyList(),
                 if (main) ModuleCatalog.sources else emptyList(), safeMode, queries.store, services,

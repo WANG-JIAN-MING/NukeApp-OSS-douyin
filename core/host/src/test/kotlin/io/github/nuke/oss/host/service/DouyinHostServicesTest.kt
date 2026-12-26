@@ -1,5 +1,6 @@
 package io.github.nuke.oss.host.service
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -30,7 +31,8 @@ class DouyinHostServicesTest {
         fun getCurUser() = user.also { onUser() }
     }
 
-    private fun read(service: Any?) = DouyinHostServices({ service }, { null }).account()
+    private val files = File("unused")
+    private fun read(service: Any?) = DouyinHostServices(files, { service }, { null }).account()
 
     @Test fun theAccountWithItsProfile() {
         val service = Service().apply { user!!.avatarMedium = UrlModel(listOf("https://cdn/a")) }
@@ -69,8 +71,8 @@ class DouyinHostServicesTest {
 
     @Test fun anotherDouyinIsNoAnswer() {
         assertNull(read(Any()))
-        assertNull(DouyinHostServices({ throw ClassNotFoundException("AccountProxyService") }, { null }).account())
-        assertNull(DouyinHostServices({ error("Not started") }, { null }).account())
+        assertNull(DouyinHostServices(files, { throw ClassNotFoundException("AccountProxyService") }, { null }).account())
+        assertNull(DouyinHostServices(files, { error("Not started") }, { null }).account())
     }
 
     class Environment(private val uid: Long, private val loggedIn: Boolean = true) {
@@ -86,7 +88,7 @@ class DouyinHostServicesTest {
         fun getImSdkClient() = client
     }
 
-    private fun im(manager: Any?) = DouyinHostServices({ null }, { manager }).im()
+    private fun im(manager: Any?) = DouyinHostServices(files, { null }, { manager }).im()
 
     @Test fun theImSession() {
         val manager = Manager(Client(Environment(9007199254740993)))

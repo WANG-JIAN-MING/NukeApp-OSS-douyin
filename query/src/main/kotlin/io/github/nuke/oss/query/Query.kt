@@ -45,4 +45,11 @@ interface QueryContext {
     fun className(query: ClassQuery): String
     fun descriptor(query: MethodQuery): String
     fun descriptor(query: FieldQuery): String
+
+    /** The class that declares the method, in source form. */
+    fun ownerOf(query: MethodQuery): String
+
+    /** The types of the method's parameters, in source form. */
+    fun parametersOf(query: MethodQuery): List<String>
+    fun returnTypeOf(query: MethodQuery): String
 }

@@ -1,6 +1,7 @@
 package io.github.nuke.oss.protocol.transport
 
 import io.github.nuke.oss.host.dex.HostSubclass
+import io.github.nuke.oss.host.reflect.HostProxy
 import io.github.nuke.oss.host.reflect.Members
 import io.github.nuke.oss.host.service.HostServices
 import io.github.nuke.oss.query.QueryResults
@@ -10,7 +11,6 @@ import java.lang.reflect.InvocationHandler
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
-import java.lang.reflect.Proxy
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Makes an instance of the subclass of Douyin's request handler; tests have no DEX. */
@@ -70,15 +70,9 @@ class DouyinImClient(
         }
         if (route.isNullOrBlank()) return answer(ImResult.Failed(ImFailure.UNSUPPORTED, "Douyin has no route for command ${request.cmd}"))
         val body = body(request.body)
-        val listener = Proxy.newProxyInstance(shape.listener.classLoader, arrayOf(shape.listener)) { proxy, method, args ->
-            when (method.name) {
-                "hashCode" -> System.identityHashCode(proxy)
-                "equals" -> proxy === args[0]
-                "toString" -> "NukeImListener"
-                else -> null.also { answer(refusal(method.name, args?.firstOrNull())) }
-            }
-        }
-        val handler = handlers({ _, method, args -> if (method == shape.check) isSuccess(args[0]) else null.also { finished(request, args, answer) } }, arrayOf(request.cmd, context, listener))
+        val listener = HostProxy.create(shape.listener) { method, arguments -> null.also { answer(refusal(method.name, arguments.firstOrNull())) } }
+        val answers = InvocationHandler { _, method, args -> if (method == shape.check) isSuccess(args[0]) else null.also { finished(request, args, answer) } }
+        val handler = handlers(answers, arrayOf(request.cmd, context, listener))
         call(queries.method(ProtocolQueries.Dispatch), handler, request.inboxType, body, emptyArray<Any>())
     }
 

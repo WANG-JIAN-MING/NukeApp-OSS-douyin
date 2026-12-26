@@ -2,6 +2,7 @@ package io.github.nuke.oss.host.service
 
 import io.github.nuke.oss.host.reflect.Members
 import io.github.nuke.oss.runtime.log.Log
+import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 /** The logged-in account. [nickname] is null and [avatarUrls] is empty while Douyin has not loaded the profile. */
@@ -20,11 +21,15 @@ interface HostServices {
 
     /** Null while the IM SDK is not logged in. Any thread. */
     fun im(): ImSession?
+
+    /** A folder for files that Douyin reads itself, in its private storage; it exists. */
+    fun folder(name: String): File
 }
 
 /** [userService] is Douyin's account service, whose class is obfuscated while its members are not; [imManager] is the IM SDK's SDKManager. */
-class DouyinHostServices(userService: () -> Any?, imManager: () -> Any?) : HostServices {
-    constructor(hostClassLoader: ClassLoader) : this(
+class DouyinHostServices(private val files: File, userService: () -> Any?, imManager: () -> Any?) : HostServices {
+    constructor(files: File, hostClassLoader: ClassLoader) : this(
+        files,
         { Class.forName("com.ss.android.ugc.aweme.account.AccountProxyService", true, hostClassLoader).getMethod("userService").invoke(null) },
         { Class.forName("com.bytedance.ies.im.core.sdk.SDKManager", true, hostClassLoader).getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null) },
     )
@@ -65,6 +70,7 @@ class DouyinHostServices(userService: () -> Any?, imManager: () -> Any?) : HostS
 
     override fun account(): Account? = account.get()
     override fun im(): ImSession? = im.get()
+    override fun folder(name: String): File = File(files, name).apply { mkdirs() }
 
     /** Null when the account changes while it is read. */
     private fun read(service: Any): Account? {
@@ -75,21 +81,8 @@ class DouyinHostServices(userService: () -> Any?, imManager: () -> Any?) : HostS
         return account.takeIf { Members.call(service, "isLogin") == true && Members.call(service, "getCurUserId") == uid }
     }
 
-    private fun avatarUrls(user: Any): List<String> {
-        val models = AVATARS.mapNotNull { Members.fieldOrNull(user, it) }
-        val urls = models.flatMap { Members.call(it, "getUrlList") as? List<*> ?: emptyList<Any>() } + Members.fieldOrNull(user, "avatarUrl")
-        return urls.mapNotNull { downloadable(it as? String) }.distinct()
-    }
-
-    /** The lists also hold names of images inside Douyin. */
-    private fun downloadable(url: String?): String? {
-        val trimmed = url?.trim().orEmpty()
-        return when {
-            trimmed.startsWith("//") -> "https:$trimmed"
-            trimmed.startsWith("https://", ignoreCase = true) || trimmed.startsWith("http://", ignoreCase = true) -> trimmed
-            else -> null
-        }
-    }
+    private fun avatarUrls(user: Any): List<String> =
+        (AVATARS.flatMap { ImageUrls.of(Members.fieldOrNull(user, it)) } + listOfNotNull(ImageUrls.downloadable(Members.fieldOrNull(user, "avatarUrl")))).distinct()
 
     private companion object {
         /** From the size that suits the settings page best to the one that suits it least. */

@@ -26,6 +26,12 @@
     <string name="feature_system_settings_entry_desc">Opens the NukeApp-OSS settings inside Douyin</string>
     <string name="cap_account_get_title">Read the account</string>
     <string name="cap_account_get_desc">Reads the number and the nickname of the account that is logged in</string>
+    <string name="cap_contact_list_friends_title">List friends</string>
+    <string name="cap_contact_list_friends_desc">Reads the friends: names, avatars and streak days</string>
+    <string name="cap_group_list_title">List group chats</string>
+    <string name="cap_group_list_desc">Reads the group chats: names and avatars</string>
+    <string name="cap_message_send_title">Send messages</string>
+    <string name="cap_message_send_desc">Sends texts and pictures to friends and groups</string>
     <string name="feature_gestures_disable_double_tap_like_title">Disable double-tap like</string>
     <string name="feature_gestures_disable_double_tap_like_desc">A double tap on a video no longer likes it</string>
     <string name="feature_quality_force_high_title">Keep high video quality</string>

@@ -82,6 +82,7 @@ class DouyinImClientTest {
     private class Host(var session: ImSession?) : HostServices {
         override fun account(): Account? = null
         override fun im() = session
+        override fun folder(name: String) = error("unused")
     }
 
     private val host = Host(ImSession("5", SdkClient()))
