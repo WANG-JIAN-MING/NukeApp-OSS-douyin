@@ -17,10 +17,10 @@ class ModuleCatalogTest {
         assertEquals(listOf("account.get"), ModuleCatalog.capabilities.map { it.id })
     }
 
-    @Test fun aNewTokenDoesNotLearnWhoTheUserIs() {
+    @Test fun readAccessTellsWhoTheUserIs() {
         fun open(vararg scopes: Scope) = ModuleCatalog.capabilities
             .filter { McpPolicy({ TokenSpec("a", scopes.toSet()) }, { true }).mayCall("t", it.id, it.audience, it.risk, it.inputSchema, it.outputSchema) }.map { it.id }
-        assertEquals(emptyList<String>(), open(Scope.READ, Scope.WRITE, Scope.DESTRUCTIVE))
-        assertEquals(listOf("account.get"), open(Scope.READ, Scope.ADMIN))
+        assertEquals(listOf("account.get"), open(Scope.READ))
+        assertEquals(emptyList<String>(), open(Scope.WRITE, Scope.DESTRUCTIVE, Scope.ADMIN))
     }
 }
