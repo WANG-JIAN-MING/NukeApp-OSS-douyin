@@ -191,7 +191,7 @@ class CapabilityRuntimeTest {
     }
 
     @Test fun theCauseOfAMissingHandlerIsShown() {
-        val reason = LockReason(LockKind.STUB, "q.X", null)
+        val reason = LockReason(LockKind.QUERY, "q.X", null)
         val rt = CapabilityRuntime(listOf(Echo("a.b").contract), emptyList(), emptyList(), emptySet(), threads, observer, { listOf(reason) }, { null }, { _, _ -> false }, { _, _, _ -> false })
         assertEquals(listOf(reason), rt.lockReasons("a.b"))
         assertEquals(listOf(reason), rt.eventLockReasons("x.y"))

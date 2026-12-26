@@ -18,7 +18,6 @@
 | `AVAILABLE` | 可用 | — |
 | `PENDING` | 依赖的查询尚未扫描（首次启动或缓存缺失） | 扫描完成；部分项目需要重启抖音 |
 | `LOCKED_QUERY` | 依赖的查询失败：`NOT_FOUND`、`AMBIGUOUS`、`ERROR`、`RESOLVE_FAILED`、`DEPENDENCY_FAILED` | 抖音或模块更新后自动重扫；或手动"重新扫描" |
-| `LOCKED_STUB` | `HostMethod` 在宿主中没有恰好一个匹配 | 同上 |
 | `LOCKED_DEPENDENCY` | 依赖的能力或事件被锁定 | 随上游解除 |
 | `LOCKED_FAILURE` | 存在未清除的失败记录 | 在诊断页清除记录 |
 | `UNSUPPORTED_LOADER` | 需要的 Hook 能力当前加载方式不支持（例如 XP82 下的 `intercept`） | 换用其它加载方式 |
@@ -58,7 +57,6 @@ data class FailureRecord(
 |---|---|---|
 | `QUERY` | 扫描失败 | 依赖方 `LOCKED_QUERY`（由缓存表示，不是失败记录本身锁定） |
 | `QUERY_RESOLVE` | 描述符在 ClassLoader 中解析失败 | 同上 |
-| `STUB_CHECK` | `HostMethod` 签名不符 | 依赖方 `LOCKED_STUB` |
 | `BOOTSTRAP` | 处理器或事件源的预装 Hook 失败 | 该能力/事件锁定 |
 | `INSTALL` | 功能安装失败（已回滚） | 该功能锁定 |
 | `UNINSTALL` | 功能卸载出错 | 记录，不锁定 |

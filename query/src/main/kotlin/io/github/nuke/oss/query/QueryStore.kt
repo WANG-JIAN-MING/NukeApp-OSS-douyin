@@ -46,7 +46,6 @@ class QuerySnapshot internal constructor(private val catalog: Catalog, private v
         while (next != null && next in catalog.byId && seen.add(next)) {
             val entry = entry(next)
             if (entry.status == QueryStatus.OK) break
-            val kind = if (catalog.byId.getValue(next).query is HostMethod) LockKind.STUB else LockKind.QUERY
             val upstream = entry.cause.takeIf { entry.status == QueryStatus.DEPENDENCY_FAILED }
             val detail = when {
                 upstream != null -> null
@@ -54,7 +53,7 @@ class QuerySnapshot internal constructor(private val catalog: Catalog, private v
                 entry.count > 0 -> "${entry.count} matches"
                 else -> null
             }
-            reasons += LockReason(kind, next, if (detail == null) entry.status.name else "${entry.status}: $detail")
+            reasons += LockReason(LockKind.QUERY, next, if (detail == null) entry.status.name else "${entry.status}: $detail")
             next = upstream
         }
         return reasons
@@ -82,10 +81,10 @@ class QuerySnapshot internal constructor(private val catalog: Catalog, private v
 
     private inner class Results(private val owner: String, private val declared: Set<String>) : QueryResults {
         override fun isAvailable(query: Query): Boolean = resolved(id(query)).entry.status == QueryStatus.OK
-        override fun clazz(query: ClassQuery): Class<*> = single(query)
+        override fun clazz(query: SingleClassQuery): Class<*> = single(query)
         override fun method(query: SingleMethodQuery): Method = single(query)
         override fun constructor(query: SingleMethodQuery): Constructor<*> = single(query)
-        override fun field(query: FieldQuery): Field = single(query)
+        override fun field(query: SingleFieldQuery): Field = single(query)
         override fun methods(query: MethodsQuery): List<Method> = objects(query).map { cast(query, it) }
 
         private fun id(query: Query): String = catalog.ids[query]?.takeIf { it in declared }

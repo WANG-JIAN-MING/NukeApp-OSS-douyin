@@ -196,7 +196,7 @@ LSPlant 与 DexBuilder 是 LGPL-3.0：发布时必须允许用户替换这两个
 
 **`postAppSpecialize`**（已降权）：
 
-1. 用 API 27 的 `InMemoryDexClassLoader(ByteBuffer[], parent)` 创建载荷 ClassLoader，父加载器为系统 ClassLoader；之后由 Kotlin 侧安装 HybridClassLoader，与 XP 模式走同一套代码。
+1. 用 API 27 的 `InMemoryDexClassLoader(ByteBuffer[], parent)` 创建载荷 ClassLoader，父加载器为系统 ClassLoader。
 2. 对 `io.github.nuke.oss.backend.lsplant.JniLsplantDriver` 调用 `RegisterNatives`。库不是经 `System.load` 加载的，JNI 无法自动找到符号，必须手动注册。
 3. 把 `module.apk` 与原生库写入宿主 `code_cache/nuke-<摘要>/`（先写临时名再改名，删除旧摘要目录）。
 4. 调用 `ZygiskEntry.bootstrap(processName, artifactDir)`，它返回 null 或失败原因，记录 `bootstrap_returned` 或 `bootstrap_failed:<原因>`。

@@ -44,34 +44,37 @@ KSP 只能读取声明与注解，读不到构造器参数之类的表达式，�
 
 | 种类 | 结果 | 基数 |
 |---|---|---|
-| `ClassQuery` | 一个类 | 恰好一个 |
+| `HostClass` | 一个类：类名已知，按名取得 | 恰好一个 |
+| `ClassQuery` | 一个类：由 DexKit 查找 | 恰好一个 |
 | `HostMethod` | 一个方法或构造器：不用 DexKit，在已知的类里按 Java 签名反射查找 | 恰好一个 |
 | `MethodQuery` | 一个方法或构造器：由 DexKit 查找 | 恰好一个 |
-| `FieldQuery` | 一个字段 | 恰好一个 |
+| `HostField` | 一个字段：在已知的类里按 Java 声明反射查找 | 恰好一个 |
+| `FieldQuery` | 一个字段：由 DexKit 查找 | 恰好一个 |
 | `MethodsQuery` | 一组方法 | 声明 `min..max` |
-| `CustomQuery` | 用 DexKit API 自由组合，返回描述符 | 自行声明 |
 
-### HostMethod
+### HostMethod、HostField 与 HostClass
 
-类名没有混淆时用 `HostMethod`；只有类名未知，或要看方法体内容时才用 DexKit。
+类名没有混淆时用它们；只有类名未知，或要看方法体内容时才用 DexKit。
 
 ```kotlin
 object OpenWithOther : HostMethod(UTIL, "void openWithOtherApp(android.app.Activity, String)")
 object NoticeCount : HostMethod(REPO, "int getNotificationUnreadCount(...)")
 object DrawerDrag : HostMethod(DRAWER, "private boolean *(float, String)")
 object NewIntent : HostMethod(INTENT, "<init>(android.content.Context, Class)")
+object Manager : HostField(SDK, "static * INSTANCE")
+object SplashPage : HostClass(SPLASH)
 ```
 
 - `*` 表示被混淆的名字或任意一个类型，`(...)` 表示任意参数。不带包名的类型属于 `java.lang`，嵌套类写作 `java.util.Map$Entry`。
 - 写出的修饰符必须具备，没写的不限；除 `<init>` 外必须写返回类型。
-- 写明名字的方法可以是继承来的；名字为 `*` 时只在该类自身查找。
+- 写明名字的成员可以是继承来的；名字为 `*` 时只在该类自身查找。
 - 匹配不到为 `NOT_FOUND`，匹配到多个为 `AMBIGUOUS`。
 
-它也用来核对 Stub 的假设：宿主改了接口时，依赖它的能力或功能被锁定，而不是在调用时抛 `NoSuchMethodError`。见 [12](12-host-access.md#4-核对-stub)。
+模块里没有抖音的 Stub，要调用的方法和要读写的字段也从这里取得：抖音改了接口时，依赖它的能力或功能被锁定，而不是在调用时才出错。见 [12](12-host-access.md)。
 
 ### 版本
 
-`HostMethod` 的版本由类名和签名算出，不用手写。DexKit 查询的 `version` 从 1 开始，改动匹配规则时必须加 1，缓存中只有这一条会失效并重新查找。
+这三种查询的版本由类名和签名算出，不用手写。DexKit 查询的 `version` 从 1 开始，改动匹配规则时必须加 1，缓存中只有这一条会失效并重新查找。
 
 ## 3. 声明依赖
 

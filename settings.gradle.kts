@@ -33,7 +33,6 @@ include(
     ":feature",
     ":mcp",
     ":ui",
-    ":stub:douyin",
     ":ksp",
     ":app",
 )

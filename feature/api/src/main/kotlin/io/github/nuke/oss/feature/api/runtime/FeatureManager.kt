@@ -11,13 +11,12 @@ import io.github.nuke.oss.runtime.annotation.ProcessKind
 import io.github.nuke.oss.runtime.annotation.Stage
 import io.github.nuke.oss.runtime.config.ModuleConfig
 import io.github.nuke.oss.runtime.diagnostics.FailurePhase
-import io.github.nuke.oss.runtime.diagnostics.LockKind
 import io.github.nuke.oss.runtime.diagnostics.LockReason
 import io.github.nuke.oss.runtime.hook.HookService
 
 /** docs/11 section 2. */
 enum class FeatureStatus {
-    AVAILABLE, PENDING, DISABLED, LOCKED_QUERY, LOCKED_STUB, LOCKED_DEPENDENCY, LOCKED_FAILURE, SAFE_MODE, NOT_IN_PROCESS,
+    AVAILABLE, PENDING, DISABLED, LOCKED_QUERY, LOCKED_DEPENDENCY, LOCKED_FAILURE, SAFE_MODE, NOT_IN_PROCESS,
 }
 
 /** [reasons] lead from the first missing query, capability or event to the root of the problem. */
@@ -104,8 +103,8 @@ class FeatureManager(
         val scope = synchronized(lock) { scopes[id] }
         val installed = scope != null
         val restart = when (status) {
-            FeatureStatus.SAFE_MODE, FeatureStatus.LOCKED_FAILURE, FeatureStatus.LOCKED_QUERY, FeatureStatus.LOCKED_STUB,
-            FeatureStatus.LOCKED_DEPENDENCY, FeatureStatus.PENDING,
+            FeatureStatus.SAFE_MODE, FeatureStatus.LOCKED_FAILURE, FeatureStatus.LOCKED_QUERY, FeatureStatus.LOCKED_DEPENDENCY,
+            FeatureStatus.PENDING,
             -> false
             FeatureStatus.NOT_IN_PROCESS -> !d.system && !d.hotToggle && enabled && synchronized(lock) { id !in onSinceStart }
             else -> !d.hotToggle && synchronized(lock) { d.stage in reached } && enabled != installed ||
@@ -114,7 +113,7 @@ class FeatureManager(
                 scope != null && d.optionalContracts.any { it !in scope.basisContracts && contracts.state(it).isAvailable }
         }
         val reasons = when (status) {
-            FeatureStatus.LOCKED_QUERY, FeatureStatus.LOCKED_STUB, FeatureStatus.LOCKED_DEPENDENCY, FeatureStatus.PENDING ->
+            FeatureStatus.LOCKED_QUERY, FeatureStatus.LOCKED_DEPENDENCY, FeatureStatus.PENDING ->
                 missingQuery(d, results)?.let(results::reasons) ?: missingContract(d)?.reasons.orEmpty()
             else -> emptyList()
         }
@@ -205,11 +204,7 @@ class FeatureManager(
 
     private fun queryStatus(d: FeatureDescriptor, results: QuerySnapshot): FeatureStatus? {
         val missing = missingQuery(d, results) ?: return null
-        return when {
-            results.entry(missing).status == QueryStatus.PENDING -> FeatureStatus.PENDING
-            results.reasons(missing).last().kind == LockKind.STUB -> FeatureStatus.LOCKED_STUB
-            else -> FeatureStatus.LOCKED_QUERY
-        }
+        return if (results.entry(missing).status == QueryStatus.PENDING) FeatureStatus.PENDING else FeatureStatus.LOCKED_QUERY
     }
 
     /** The first required query that failed, else the first one still to be run. */

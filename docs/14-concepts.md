@@ -16,7 +16,7 @@
 
 ```text
 功能 ──────类型化调用──┐
-处理器 ────类型化调用──┤                                       ┌─ Stub 直接调用抖音
+处理器 ────类型化调用──┤                                       ┌─ 已知类的成员     
 MCP ───────JSON 调用───┼─→ 拦截器 ─→ 调度器 ─→ 处理器 ─────────┼─ 查询找到的方法
 配置界面 ──JSON 调用───┘   可用性、权限、限流                  └─ 协议层发包（第二阶段）
                                                                       │
@@ -82,7 +82,7 @@ object PlayerQueries {
 - `*` 是被混淆的名字或任意一个类型，`(...)` 是任意参数；不带包名的类型属于 `java.lang`。
 - 必须恰好匹配一个（`MethodsQuery` 自己声明数量范围）。没找到是 `NOT_FOUND`，多了是 `AMBIGUOUS`，都会锁定依赖方。
 - 结果按宿主代码身份缓存。`HostMethod` 的签名一改就自动失效；DexKit 查询改了条件要把 `version` 加 1。
-- Stub 让代码可以直接调用抖音的类，`HostMethod` 则在调用前确认那个方法确实存在。两者要一起改。
+- 模块不带抖音的 Stub：要调用的方法和要读写的字段，也用 `HostMethod`、`HostField` 声明后取得。
 
 详见 [06 查询层](06-query.md) 与 [12 宿主访问](12-host-access.md)。
 
@@ -258,7 +258,7 @@ MCP 不实现任何抖音操作，只是能力的另一个调用方。新增一�
 |---|---|
 | 功能 | 写 `@Feature` 对象 → 需要的话加查询 → 在三种语言里加标题与说明 |
 | 查询 | 在 `query/defs` 的分组里加一个 `object`，优先用 `HostMethod` |
-| 能力 | 在 `:capability:api` 写契约 → 在 `:capability:impl` 写处理器，为用到的 Stub 加 `HostMethod` → 在三种语言里加标题与说明。MCP 不用改 |
+| 能力 | 在 `:capability:api` 写契约 → 在 `:capability:impl` 写处理器，用到的抖音方法写成查询 → 在三种语言里加标题与说明。MCP 不用改 |
 | 事件 | 写 `@EventSpec` 契约 → 写 `@EventSource` 类 |
 | 文案 | 三种语言一起写 |
 

@@ -28,7 +28,7 @@
 | 类别 | 允许 |
 |---|---|
 | 运行时（进入 APK） | Kotlin 标准库；DexKit（含 `libdexkit.so`） |
-| compileOnly | Xposed API 82 与 libxposed API 102（仅 `:core:loader`）；`:stub:douyin`；`org.json:json`（纯 JVM 模块编译用，运行时由 Android 提供） |
+| compileOnly | Xposed API 82 与 libxposed API 102（仅 `:core:loader`）；`org.json:json`（纯 JVM 模块编译用，运行时由 Android 提供） |
 | 构建期 | KSP API；Rust 工具链；Node 与 Vite 工具链 |
 | 测试 | JUnit；`com.vaadin.external.google:android-json`（与 Android 行为一致的 org.json，用于 JVM 测试）；`symbol-processing-aa-embeddable` 与 `symbol-processing-common-deps`（KSP 夹具测试） |
 | 网页运行时（进入网页包） | `react`、`react-dom` |
@@ -105,7 +105,7 @@ R8 规则在 `app/proguard-rules.pro`（每条的理由写在文件里），只�
 | KSP 编译期校验 | ID 唯一、依赖存在且无环、契约与处理器一一对应（见 [02](02-project-structure.md#4-ksp-生成物与跨模块聚合)） |
 | `checkBoundaries` | 模块依赖符合规则表；源码 import 不越界（见 02） |
 | `checkStrings` | 各语言键一致、占位符一致、派生键齐全、无硬编码中文（见 [03](03-i18n.md#9-校验checkstrings)） |
-| `checkApkContents` | 入口类在 dex 中；`java_init.list`、`scope.list`、`xposedscope`、根目录 `module.prop` 与 `HostScope` 和版本号一致；Magisk 安装文件齐全；`.so` 存在且 16 KiB 对齐；没有 Stub 类、框架 API 类、被禁止的依赖与 Kotlin 残留资源 |
+| `checkApkContents` | 入口类在 dex 中；`java_init.list`、`scope.list`、`xposedscope`、根目录 `module.prop` 与 `HostScope` 和版本号一致；Magisk 安装文件齐全；`.so` 存在且 16 KiB 对齐；没有抖音的类、框架 API 类、被禁止的依赖与 Kotlin 残留资源 |
 | `checkApkSize` | 体积预算 |
 | `:ui:typecheckWebUi` | `tsc --noEmit` |
 | `:app:testNative`、`:app:buildNative` | `cargo test`、`cargo clippy -D warnings`；导出符号、动态依赖与对齐检查 |

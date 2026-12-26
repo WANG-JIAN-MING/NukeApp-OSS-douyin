@@ -2,6 +2,8 @@ package io.github.nuke.oss.query.scan
 
 import io.github.nuke.oss.query.ClassQuery
 import io.github.nuke.oss.query.FieldQuery
+import io.github.nuke.oss.query.HostClass
+import io.github.nuke.oss.query.HostField
 import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
@@ -29,7 +31,7 @@ class DexKitScanner(hostLoader: ClassLoader, nativeDir: String?) : Scanner {
         is MethodQuery -> bridge.findMethod(FindMethod().apply { query.find(this, context) }).map { it.descriptor }
         is MethodsQuery -> bridge.findMethod(FindMethod().apply { query.find(this, context) }).map { it.descriptor }
         is FieldQuery -> bridge.findField(FindField().apply { query.find(this, context) }).map { it.descriptor }
-        is HostMethod -> error("A HostMethod needs no scan")
+        is HostClass, is HostMethod, is HostField -> error("Found by reflection")
     }
 
     override fun close() = bridge.close()

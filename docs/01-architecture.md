@@ -43,7 +43,7 @@
 | 抖音是多进程应用：主进程 `com.ss.android.ugc.aweme`，小程序等在各自的子进程 | 进程是边界；只有主进程扫描 DexKit、运行 MCP |
 | Zygisk 模式没有 Xposed 框架 | 自带 ART Hook（LSPlant），自行加载 DEX、原生库和资源 |
 | Zygisk 特化后 SELinux 不允许读模块目录 | 所需文件在 `preAppSpecialize` 阶段读入内存 |
-| 模块代码运行在抖音进程里，ClassLoader 与宿主不同 | 访问抖音类需要 HybridClassLoader；模块资源需要单独加载 |
+| 模块代码运行在抖音进程里，ClassLoader 与宿主不同 | 抖音的类只能用宿主的 ClassLoader 按名取得，不能写在 `import` 里；模块资源需要单独加载 |
 | Android 隐藏 API 限制 | 少量反射需要豁免，统一收口在 `:core:host` |
 | 体积优先 | 不用 AndroidX/Compose；运行时依赖只有 Kotlin 标准库和 DexKit |
 
@@ -63,7 +63,7 @@ flowchart TD
     end
     P[协议层 :protocol:*（第二阶段）]
     Q[查询层 :query（DexKit）]
-    H[宿主访问 :core:host + :stub:douyin]
+    H[宿主访问 :core:host]
     R[运行时内核 :core:runtime]
     L[加载器 :core:loader]
     F --> CA
@@ -121,7 +121,7 @@ MCP： tools/call {json} ──校验/解码─┤
 | 时刻 | 动作 |
 |---|---|
 | 框架回调（XP82 `handleLoadPackage` / API 102 `onPackageReady` / Zygisk `bootstrap`） | 过滤包名与进程；入口仲裁（先到者得）；组装 `LoaderEnv` |
-| 仲裁成功后立即 | 安装 HybridClassLoader；检查启动崩溃标记（可能进入安全模式）；Hook `Application` 生命周期 |
+| 仲裁成功后立即 | 检查启动崩溃标记（可能进入安全模式）；Hook `Application` 生命周期 |
 | `Application.attachBaseContext` | 打开模块资源（i18n）、配置、诊断存储；计算宿主代码身份；读取查询缓存 |
 | `Application.onCreate` 之前 | 求解可用性图（查询 → 能力/事件 → 功能，叠加用户开关、失败记录、安全模式）；安装 `CRITICAL` 阶段的处理器引导与功能 |
 | `Application.onCreate` 成功返回后 | 安装 `EARLY` 阶段（默认）的功能 |

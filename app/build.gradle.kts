@@ -106,8 +106,6 @@ dependencies {
     implementation(project(":feature"))
     implementation(project(":mcp"))
     implementation(project(":ui"))
-    // For R8, which must see the interfaces that Douyin calls back; otherwise it removes their methods.
-    compileOnly(project(":stub:douyin"))
     // android.jar's org.json is an empty stub in unit tests; the device provides the real one.
     testImplementation(libs.json)
 }

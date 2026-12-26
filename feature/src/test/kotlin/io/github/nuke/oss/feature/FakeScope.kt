@@ -12,12 +12,12 @@ import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureEvents
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.Option
-import io.github.nuke.oss.query.ClassQuery
-import io.github.nuke.oss.query.FieldQuery
-import io.github.nuke.oss.query.SingleMethodQuery
 import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.query.Query
 import io.github.nuke.oss.query.QueryResults
+import io.github.nuke.oss.query.SingleClassQuery
+import io.github.nuke.oss.query.SingleFieldQuery
+import io.github.nuke.oss.query.SingleMethodQuery
 import io.github.nuke.oss.runtime.hook.BackendBinding
 import io.github.nuke.oss.runtime.hook.BackendCallbacks
 import io.github.nuke.oss.runtime.hook.BackendFrame
@@ -32,11 +32,8 @@ import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 
-/** Runs a feature's Hooks through the real dispatcher; [methods] and [lists] are the results of its queries. */
-class FakeScope(
-    private val methods: Map<SingleMethodQuery, Method> = emptyMap(),
-    private val lists: Map<MethodsQuery, List<Method>> = emptyMap(),
-) : FeatureScope {
+/** Runs a feature's Hooks through the real dispatcher; [results] has what each of its queries found, a list for a [MethodsQuery]. */
+class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : FeatureScope {
     class PendingCall(val capability: Capability<*, *>, val request: Any, val callback: (CapResult<Any>) -> Unit)
 
     val values = HashMap<Option<*>, Any>()
@@ -68,12 +65,13 @@ class FakeScope(
     }
 
     override val queries: QueryResults = object : QueryResults {
-        override fun isAvailable(query: Query) = query in methods || query in lists
-        override fun clazz(query: ClassQuery): Class<*> = throw UnsupportedOperationException()
-        override fun method(query: SingleMethodQuery): Method = methods.getValue(query)
-        override fun constructor(query: SingleMethodQuery): Constructor<*> = throw UnsupportedOperationException()
-        override fun field(query: FieldQuery): Field = throw UnsupportedOperationException()
-        override fun methods(query: MethodsQuery): List<Method> = lists.getValue(query)
+        override fun isAvailable(query: Query) = query in results
+        override fun clazz(query: SingleClassQuery): Class<*> = found(query) as Class<*>
+        override fun method(query: SingleMethodQuery): Method = found(query) as Method
+        override fun constructor(query: SingleMethodQuery): Constructor<*> = found(query) as Constructor<*>
+        override fun field(query: SingleFieldQuery): Field = (found(query) as Field).apply { isAccessible = true }
+        override fun methods(query: MethodsQuery): List<Method> = (found(query) as List<*>).map { it as Method }
+        private fun found(query: Query): Any = checkNotNull(results[query]) { "The test has no result for ${query.javaClass.name}" }
     }
 
     override val caps: CapabilityClient = object : CapabilityClient {

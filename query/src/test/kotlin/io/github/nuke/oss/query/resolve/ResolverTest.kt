@@ -2,6 +2,8 @@ package io.github.nuke.oss.query.resolve
 
 import io.github.nuke.oss.query.ClassQuery
 import io.github.nuke.oss.query.FieldQuery
+import io.github.nuke.oss.query.HostClass
+import io.github.nuke.oss.query.HostField
 import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
@@ -10,6 +12,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.lang.reflect.Executable
+import java.lang.reflect.Field
 import java.lang.reflect.Method
 
 class ResolverTest {
@@ -87,6 +90,21 @@ class ResolverTest {
         assertEquals(2, resolver.candidates(host(name, "int over(*)")).size)
         assertEquals(2, resolver.candidates(host(name, "int over(...)")).size)
         misses(name, "int over(...)")
+    }
+
+    @Test fun hostFieldsAndClasses() {
+        fun field(declaration: String) = resolver.resolve(object : HostField("java.util.ArrayList", declaration) {}, emptyList()).single() as Field
+        assertEquals("size", field("private int size").name)
+        assertEquals("inherited", java.util.AbstractList::class.java, field("int modCount").declaringClass)
+        assertEquals("elementData", field("transient Object[] *").name)
+        for (lost in listOf("long size", "static int size", "* nope", "static final *")) {
+            assertThrows(lost, ReflectiveOperationException::class.java) { field(lost) }
+        }
+        for (bad in listOf("", "size", "void size", "int size()", "int a b c")) {
+            assertThrows(bad, IllegalArgumentException::class.java) { object : HostField("x.Y", bad) {} }
+        }
+        assertEquals(listOf(String::class.java), resolver.resolve(object : HostClass("java.lang.String") {}, emptyList()))
+        assertThrows(ReflectiveOperationException::class.java) { resolver.resolve(object : HostClass("no.Such") {}, emptyList()) }
     }
 
     /** Calls link by name, parameters and return type. */

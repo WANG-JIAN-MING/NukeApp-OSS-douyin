@@ -12,6 +12,4 @@ android {
 
 dependencies {
     implementation(project(":feature:api"))
-    compileOnly(project(":stub:douyin"))
-    testImplementation(project(":stub:douyin"))
 }

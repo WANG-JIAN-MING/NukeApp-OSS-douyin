@@ -39,13 +39,12 @@ abstract class CheckBoundariesTask : DefaultTask() {
             DeclaredDependency(it.substringBefore('|'), it.substringAfter('|'))
         }
         val hostPrefixes = BoundaryRules.parseHostPrefixes(hostPrefixesFile.get().asFile.readText())
-        val usesStub = BoundaryRules.usesStub(module, deps)
         val moduleDir = moduleDirectory.get().asFile
 
         val violations = BoundaryRules.dependencyViolations(module, deps).toMutableList()
         sources.files.sortedBy { it.path }.forEach { file ->
             val relative = file.relativeTo(moduleDir).invariantSeparatorsPath
-            violations += BoundaryRules.importViolations(module, usesStub, hostPrefixes, relative, file.readText())
+            violations += BoundaryRules.importViolations(module, hostPrefixes, relative, file.readText())
         }
         if (violations.isNotEmpty()) {
             throw GradleException("Module boundary violations in $module:\n" + violations.joinToString("\n") { "  - $it" })

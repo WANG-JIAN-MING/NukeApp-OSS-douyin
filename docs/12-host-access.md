@@ -1,58 +1,42 @@
 # 12 宿主访问
 
-## 1. 访问抖音的三种方式
+## 1. 两种方式
+
+模块不带抖音的 Stub：抖音的大部分类名和方法名都被混淆，每次更新都会变，能写进 Stub 的只占少数，还要为它们改动 ClassLoader。抖音的类、方法和字段都在运行时取得，不能写在 `import` 里。
 
 | 方式 | 适用对象 | 出问题时 |
 |---|---|---|
-| **Stub**：compileOnly 桩 + HybridClassLoader，像普通代码一样直接调用 | 按名稳定的类：清单中声明的组件，以及没有混淆的类 | 用 `HostMethod` 预检，失败则锁定依赖方；漏检的 `LinkageError` 由调度器捕获并锁定 |
-| **查询**：`HostMethod` 按签名反射，或由 DexKit 定位后反射 | 需要 Hook 的方法；被混淆的类、方法、字段 | 扫描失败则锁定依赖方（见 [06](06-query.md)） |
-| **按名反射**（`Members`） | 类名被混淆而成员名稳定的对象 | 由调用方处理异常 |
+| **查询** | 所有要 Hook 的方法；事先知道类名或特征的类、方法、字段 | 查找失败则锁定依赖方（见 [06](06-query.md)） |
+| **按名读取**（`Members`） | 类要到运行时才知道的对象，而它的成员名没有混淆 | 抛出异常，由调用方或 Hook 调度器记录 |
 
-优先级：能用 Stub 的用 Stub（可读、有类型检查），混淆的用查询，按名反射只作补充。
-
-## 2. Stub 模块
-
-- `:stub:douyin` 是 Java library，源码按宿主包名组织，方法体统一 `throw new RuntimeException("Stub!")`。
-- 所有模块只以 `compileOnly` 使用它，永远不打包。`checkApkContents` 扫描 dex，出现 `com/ss/`、`com/bytedance/` 等宿主包下的类即失败；实现了宿主接口却缺少其方法的类也会失败，因为 R8 看不到 Stub 时会把只由抖音调用的回调方法删掉。
-- R8 对这些宿主类型只看得到未解析的引用，用 `-dontwarn` 处理。
-- 只放实际用到的类和成员。
-- 修改 Stub 签名时，同步修改对应的 `HostMethod`。
-
-## 3. HybridClassLoader
-
-模块代码由框架（或 Zygisk 的 `InMemoryDexClassLoader`）加载，它的父加载器看不到抖音的类，直接引用 Stub 会抛 `NoClassDefFoundError`。做法是把模块 ClassLoader 的父加载器换成 `HybridClassLoader`。
-
-```text
-模块 ClassLoader（先委托父加载器）
- └─ 父：HybridClassLoader
-      ├─ 类名以宿主前缀开头（com.ss.、com.bytedance.）→ 宿主 ClassLoader
-      └─ 其它 → 原父加载器（BootClassLoader）
-```
-
-- 只有宿主前缀交给宿主。抖音自带 Kotlin 标准库，`kotlin.*` 等必须继续由模块自己加载，否则会拿到抖音的版本。
-- 安装时机：入口仲裁成功之后、任何引用 Stub 的类被加载之前。三种加载方式走同一段代码。
-- 宿主打了热修复时，`attach` 之后运行的可能是另一个加载器（`app.classLoader`）。此时在引用任何抖音类之前把 `HybridClassLoader` 指向它；否则模块看到的是补丁前的另一份类，静态字段全是空的。
-- 通过反射替换 `ClassLoader.parent`，需要隐藏 API 豁免（第 7 节）。
-- 宿主前缀表只有一个权威来源：`core/host/host-prefixes.txt`（每行一个前缀）。`checkBoundaries` 与 `checkApkContents` 读取它，HybridClassLoader 的前缀常量也从它生成。
-
-## 4. 核对 Stub
-
-Stub 依赖的方法用 `HostMethod`（见 [06](06-query.md#hostmethod)）核对：在初始化时用反射确认类与方法签名在当前宿主中确实存在。
+能用查询的都用查询：它在使用前就确认目标存在，失败时有诊断。类名已知用 `HostClass`、`HostMethod`、`HostField`，类名未知用 DexKit：
 
 ```kotlin
 @QueryGroup("ads")
 object AdQueries {
-    object SplashCreated : HostMethod(
-        "com.bytedance.ies.ugc.aweme.commercialize.splash.show.SplashAdActivity",
-        "void onCreate(android.os.Bundle)",
-    )
+    private const val SPLASH = "com.bytedance.ies.ugc.aweme.commercialize.splash.show.SplashAdActivity"
+
+    object SplashPage : HostClass(SPLASH)
+    object SplashCreated : HostMethod(SPLASH, "void onCreate(android.os.Bundle)")
 }
 ```
 
-- 返回类型也要核对，因为方法调用按名称、参数与返回类型一起链接；从父类或接口继承的方法同样算存在。
-- 用法与其它查询相同：用 `@Requires(queries = [AdQueries.SplashCreated::class])` 声明。
-- 结果同样进入缓存与诊断；失败时依赖方状态为 `LOCKED_STUB`。
-- 关键路径必须有 `HostMethod`；次要路径可以只依赖调度器对 `LinkageError` 的兜底。
+用 `@Requires(queries = [AdQueries.SplashPage::class])` 声明后，经 `queries.clazz(...)`、`queries.method(...)`、`queries.field(...)` 取得。
+
+## 2. 按名读取
+
+`Members` 在对象的实际类里按名字找没有参数的方法或字段，结果按类缓存。只在下面的情况用它：对象由抖音交给模块，它的类名被混淆，成员名没有。例如 `AccountProxyService.userService()` 返回的账号服务。
+
+## 3. 实现抖音的接口
+
+抖音的回调接口用 `java.lang.reflect.Proxy` 实现，接口的类来自查询。处理器必须自己回答 `hashCode`、`equals` 和 `toString`。
+
+## 4. ClassLoader
+
+- 模块代码由框架（或 Zygisk 的 `InMemoryDexClassLoader`）加载，看不到抖音的类；查询一律用宿主的 ClassLoader 解析。
+- 宿主打了热修复时，`attach` 之后运行的可能是另一个加载器，所以查询与宿主服务都用 `app.classLoader`，不用框架在加载时给的那个。
+- 抖音自带 Kotlin 标准库，与模块的不是同一份：不能把模块的 Kotlin 函数对象直接交给抖音，要用 `Proxy` 实现抖音那一份 `kotlin.jvm.functions.FunctionN`。
+- `core/host/host-prefixes.txt` 列出宿主的包名前缀。`checkBoundaries` 用它拒绝 import，`checkApkContents` 用它确认 APK 里没有抖音的类。
 
 ## 5. 宿主服务
 
@@ -61,7 +45,7 @@ object AdQueries {
 规则：
 
 - 账号是边界。账号切换时，所有与账号相关的缓存失效；处理器每次调用都重新取服务对象，不跨账号持有。
-- 获取路径优先使用稳定入口（Stub），必要时用查询；路径本身同样声明依赖、可被锁定。
+- 获取路径优先使用没有混淆的稳定入口。
 
 ## 6. 模块资源
 
@@ -77,7 +61,7 @@ object AdQueries {
 
 ## 7. 隐藏 API
 
-- 需要豁免的场景很少：替换 `ClassLoader.parent`、模块资源的 `addAssetPath` 退路、少量 ART 相关反射。
+- 需要豁免的场景很少：模块资源的 `addAssetPath` 退路、少量 ART 相关反射。
 - 统一在 `:core:host` 的 `hiddenapi` 包里自行实现豁免，只在引导阶段调用一次，不引入 HiddenApiBypass 依赖。
 - 豁免失败时如实报告，依赖它的步骤失败并记录诊断。
 
@@ -85,5 +69,5 @@ object AdQueries {
 
 - 反射缓存以 ClassLoader 为键的一部分（弱引用），不能只用类名做键。
 - `Class`、`Method`、`Field` 与宿主对象不落盘、不跨进程、不跨账号。
-- 只有声明了 `compileOnly(:stub:douyin)` 的模块可以 import 宿主包（`checkBoundaries` 检查）。
+- 任何模块都不得 import 宿主包（`checkBoundaries` 检查）。
 - 宿主对象不进入能力的请求或响应模型。

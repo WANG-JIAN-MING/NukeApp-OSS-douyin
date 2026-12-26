@@ -51,7 +51,7 @@ NukeApp-OSS 的功能多，但功能、反射查找、宿主操作和界面缠�
 | fuckqq | 本项目 | 原因 |
 |---|---|---|
 | 包名 `io.github.dartcv.fuckqq` | `io.github.nuke.oss` | 保持现有应用 ID |
-| `:stub:qq` | `:stub:douyin` | 宿主不同 |
+| `:stub:qq` | 没有 | 抖音的类大多被混淆，用户在 2026-12-26 决定不用 Stub |
 | `:protocol:transport` 走 MSF/SSO | 走抖音自己的 IM SDK | 宿主不同 |
 | 进程：主进程、MSF | 主进程、小程序进程、其它非隔离子进程 | 沿用现有 `HostScope` |
 | 简体、繁体 | 简体（默认）、繁体、英文 | 现有版本有英文界面 |
@@ -65,13 +65,13 @@ NukeApp-OSS 的功能多，但功能、反射查找、宿主操作和界面缠�
 | 依赖 | 去向 |
 |---|---|
 | Compose、Material 3、activity、lifecycle、haze、Phosphor、markdown-renderer | 删除，界面在网页里 |
-| KavaRef | 删除，换成 `HostMethod` 查询和一个小的反射工具 |
+| KavaRef | 删除，换成 fuckqq 的 `HostMethod`，按同样写法补上 `HostField`、`HostClass`；类要到运行时才知道的对象用小的 `Members` |
 | quickjs-kt | 随脚本功能删除 |
 | 协程 | 删除，改用 fuckqq 的 `Call` 与执行器 |
 | FastKV | 删除，改用原子 JSON 文件 |
 | HiddenApiBypass | 删除，豁免收在 `:core:host` |
 | gifkt | 删除，GIF 编码自己写 |
-| dexmaker | 尽量删除：类名固定的宿主父类用 Stub 继承；类名被混淆的（发包处理器）另找办法，找不到就先告诉用户 |
+| dexmaker | 尽量删除：接口用 `Proxy` 实现；必须继承宿主类的地方（发包处理器）另找办法 |
 | Rust 的 MCP、协议与脚本读取 | 删除，改用 fuckqq 的 Kotlin 实现 |
 | DexKit | 保留 |
 | Silk-Codec-Android | 保留 |
@@ -98,4 +98,4 @@ NukeApp-OSS 的功能多，但功能、反射查找、宿主操作和界面缠�
 
 ## 9. 留给实施者决定的
 
-反射工具的形状、Stub 的范围、每个功能的新 ID、每批迁移哪些功能。约束只有两条：先看 fuckqq 的做法；用户看得见的删减要先问。
+反射工具的形状、每个功能的新 ID、每批迁移哪些功能。约束只有两条：先看 fuckqq 的做法；用户看得见的删减要先问。

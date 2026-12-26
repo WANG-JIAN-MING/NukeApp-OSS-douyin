@@ -18,11 +18,6 @@ class BoundaryRulesTest {
         assertTrue(v.single().contains(":feature") && v.single().contains(":capability:impl"))
     }
 
-    @Test fun stubOnlyThroughCompileOnly() {
-        assertEquals(emptyList<String>(), deps(":core:host", dep("compileOnly", ":stub:douyin")))
-        assertEquals(1, deps(":core:host", dep("implementation", ":stub:douyin")).size)
-    }
-
     @Test fun frameworkApisOnlyCompileOnlyInLoader() {
         assertEquals(emptyList<String>(), deps(":core:loader", dep("compileOnly", "de.robv.android.xposed:api"), dep("compileOnly", "io.github.libxposed:api")))
         assertEquals(1, deps(":core:loader", dep("implementation", "io.github.libxposed:api")).size)
@@ -33,7 +28,7 @@ class BoundaryRulesTest {
         assertEquals(emptyList<String>(), deps(":feature", dep("testImplementation", ":capability:impl")))
 
     @Test fun appMayDependOnEveryModule() {
-        val all = (BoundaryRules.ALLOWED.keys - ":app" - ":stub:douyin").map { dep("implementation", it) } + dep("compileOnly", ":stub:douyin")
+        val all = (BoundaryRules.ALLOWED.keys - ":app").map { dep("implementation", it) }
         assertEquals(emptyList<String>(), BoundaryRules.dependencyViolations(":app", all))
     }
 
@@ -41,24 +36,17 @@ class BoundaryRulesTest {
 
     @Test fun frameworkImportsOnlyInLoader() {
         val src = "package a\nimport de.robv.android.xposed.XposedBridge\n"
-        assertEquals(1, BoundaryRules.importViolations(":core:host", true, host, "A.kt", src).size)
-        assertEquals(emptyList<String>(), BoundaryRules.importViolations(":core:loader", false, host, "A.kt", src))
+        assertEquals(1, BoundaryRules.importViolations(":core:host", host, "A.kt", src).size)
+        assertEquals(emptyList<String>(), BoundaryRules.importViolations(":core:loader", host, "A.kt", src))
     }
 
-    @Test fun hostImportsNeedStub() {
+    @Test fun hostImportsAreRefused() {
         val src = "import com.ss.android.ugc.aweme.app.AwemeApplication\nimport com.bytedance.app.AppRuntime as Runtime\n"
-        assertEquals(2, BoundaryRules.importViolations(":capability:api", false, host, "B.kt", src).size)
-        assertEquals(emptyList<String>(), BoundaryRules.importViolations(":capability:impl", true, host, "B.kt", src))
+        assertEquals(2, BoundaryRules.importViolations(":capability:impl", host, "B.kt", src).size)
     }
 
     @Test fun javaStaticImportsAreChecked() = assertEquals(1,
-        BoundaryRules.importViolations(":query", false, host, "C.java", "import static de.robv.android.xposed.XposedHelpers.findClass;\n").size)
-
-    @Test fun usesStubFollowsCompileOnlyDeclaration() {
-        assertTrue(BoundaryRules.usesStub(":ui", listOf(dep("compileOnly", ":stub:douyin"))))
-        assertFalse(BoundaryRules.usesStub(":mcp", emptyList()))
-        assertTrue(BoundaryRules.usesStub(":stub:douyin", emptyList()))
-    }
+        BoundaryRules.importViolations(":query", host, "C.java", "import static de.robv.android.xposed.XposedHelpers.findClass;\n").size)
 
     @Test fun hostPrefixFileSkipsCommentsAndBlanks() =
         assertEquals(listOf("com.ss.", "com.bytedance."), BoundaryRules.parseHostPrefixes("# c\n\ncom.ss.\r\ncom.bytedance.\n"))

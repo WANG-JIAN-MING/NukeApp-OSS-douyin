@@ -22,18 +22,6 @@ class ApkContentRulesTest {
     @Test fun hostPrefixesBecomeDescriptors() =
         assertEquals(listOf("Lcom/ss/", "Lcom/bytedance/"), ApkContentRules.descriptorPrefixes(listOf("com.ss.", "com.bytedance.")))
 
-    @Test fun callbacksOfTheHostKeepTheirMethods() {
-        fun check(vararg c: DexClass) = ApkContentRules.missingCallbacks(c.toList(), host) { if (it == "Lcom/ss/I;") setOf("onResult") else null }
-        fun merged(vararg methods: String, i: String = "Lcom/ss/I;", parent: String? = null, abstract: Boolean = false) =
-            DexClass("Lnk/a;", parent, abstract, listOf("Lkotlin/Function;", i), methods.toList())
-        assertEquals(emptyList<String>(), check(merged("invoke", "onResult")))
-        assertEquals("a merged lambda has other methods", 1, check(merged("invoke")).size)
-        assertEquals(emptyList<String>(), check(merged(parent = "Lnk/b;"), DexClass("Lnk/b;", null, true, emptyList(), listOf("onResult"))))
-        assertEquals(emptyList<String>(), check(merged(abstract = true)))
-        assertEquals(emptyList<String>(), check(merged(i = "Ljava/lang/Runnable;")))
-        assertEquals(1, check(merged("x", i = "Lcom/bytedance/Unknown;")).size)
-    }
-
     private val scope = HostScopeSpec("com.ss.android.ugc.aweme", listOf("com.ss.android.ugc.aweme"))
     private val entryClasses = EntryMetadata.CLASSES.map { "L${it.replace('.', '/')};" }
     private fun metadataFiles() = EntryMetadata.apkFiles(scope) + (BuildId.ASSET to "0.1.0+1-0123456789ab\n") +

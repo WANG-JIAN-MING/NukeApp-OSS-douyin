@@ -12,7 +12,6 @@ import io.github.nuke.oss.query.QueryEntry
 import io.github.nuke.oss.query.QueryNode
 import io.github.nuke.oss.query.QueryStatus
 import io.github.nuke.oss.query.QueryStore
-import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.ProcessKind
 import io.github.nuke.oss.runtime.annotation.Stage
@@ -49,7 +48,6 @@ class FeatureManagerTest {
     private object Found : ClassQuery(1, {})
     private object Lost : ClassQuery(1, {})
     private object Unscanned : ClassQuery(1, {})
-    private object LostStub : HostMethod("x", "void y()")
 
     /** Runs once while a query is resolved, as a scan finishing at that moment would. */
     private var whileResolving: (() -> Unit)? = null
@@ -61,14 +59,14 @@ class FeatureManagerTest {
     }
 
     private val queries = QueryStore(
-        listOf("q.Found" to Found, "q.Lost" to Lost, "q.Unscanned" to Unscanned, "q.LostStub" to LostStub)
+        listOf("q.Found" to Found, "q.Lost" to Lost, "q.Unscanned" to Unscanned)
             .map { (id, query) -> QueryNode(id, query, emptyList()) },
         loader,
     ).apply {
         publish(
             mapOf(
                 "q.Found" to QueryEntry(1, QueryStatus.OK, listOf("Ljava/lang/String;")),
-                "q.Lost" to QueryEntry(1, QueryStatus.NOT_FOUND), "q.LostStub" to QueryEntry(1, QueryStatus.NOT_FOUND),
+                "q.Lost" to QueryEntry(1, QueryStatus.NOT_FOUND),
             ),
         )
     }
@@ -124,11 +122,6 @@ class FeatureManagerTest {
     @Test fun aDisabledFeatureShowsItsLock() {
         val m = manager(descriptor("a.lost", probe(), requires = listOf("q.Lost")))
         assertEquals(FeatureStatus.LOCKED_QUERY, m.state("a.lost").status)
-    }
-
-    @Test fun stubFailureIsLockedStub() {
-        val m = manager(descriptor("a.x", probe(), requires = listOf("q.LostStub")))
-        assertEquals(FeatureStatus.LOCKED_STUB, m.state("a.x").status)
     }
 
     @Test fun pendingIsNotAFailure() {

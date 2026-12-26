@@ -1,6 +1,8 @@
 package io.github.nuke.oss.query.scan
 
 import io.github.nuke.oss.query.ClassQuery
+import io.github.nuke.oss.query.HostClass
+import io.github.nuke.oss.query.HostField
 import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
@@ -21,8 +23,12 @@ class QueryRunnerTest {
     private object Length : MethodQuery(1, {})
     private object Upper : MethodQuery(2, {})
     private object Many : MethodsQuery(1, 2..3, {})
-    private object Stub : HostMethod("java.lang.String", "int length()")
-    private object BadStub : HostMethod("java.lang.String", "int nope()")
+    private object KnownClass : HostClass("java.lang.String")
+    private object KnownMethod : HostMethod("java.lang.String", "int length()")
+    private object KnownField : HostField("java.lang.String", "static java.util.Comparator CASE_INSENSITIVE_ORDER")
+    private object LostClass : HostClass("no.Such")
+    private object LostMethod : HostMethod("java.lang.String", "int nope()")
+    private object LostField : HostField("java.lang.String", "int nope")
 
     private val string = "Ljava/lang/String;"
     private val length = "$string->length()I"
@@ -135,10 +141,12 @@ class QueryRunnerTest {
         assertTrue(cause, "UndeclaredQueryException" in cause && "s.Owner" in cause)
     }
 
-    @Test fun stubChecksNeedNoScanner() {
-        val result = run(QueryNode("s.Stub", Stub, emptyList()), QueryNode("s.BadStub", BadStub, emptyList()))
-        assertEquals(ok(Stub.version), result["s.Stub"])
-        assertEquals(QueryStatus.NOT_FOUND, result.getValue("s.BadStub").status)
+    @Test fun knownClassesNeedNoScanner() {
+        val known = listOf(KnownClass, KnownMethod, KnownField)
+        val lost = listOf(LostClass, LostMethod, LostField)
+        val result = run(*(known + lost).map { QueryNode("s.${it.javaClass.simpleName}", it, emptyList()) }.toTypedArray())
+        for (query in known) assertEquals(ok(query.version), result["s.${query.javaClass.simpleName}"])
+        for (query in lost) assertEquals(QueryStatus.NOT_FOUND, result.getValue("s.${query.javaClass.simpleName}").status)
         assertEquals(0, opened)
     }
 

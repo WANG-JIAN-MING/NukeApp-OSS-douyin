@@ -14,8 +14,11 @@ sealed class Query(val version: Int) {
     }
 }
 
-/** Exactly one class. */
-abstract class ClassQuery(version: Int, val find: FindClass.(QueryContext) -> Unit) : Query(version)
+/** Exactly one class, found by DexKit or by reflection. */
+sealed class SingleClassQuery(version: Int) : Query(version)
+
+/** Found by DexKit. */
+abstract class ClassQuery(version: Int, val find: FindClass.(QueryContext) -> Unit) : SingleClassQuery(version)
 
 /** Exactly one method or constructor, found by DexKit or by reflection. */
 sealed class SingleMethodQuery(version: Int) : Query(version)
@@ -23,8 +26,11 @@ sealed class SingleMethodQuery(version: Int) : Query(version)
 /** Found by DexKit. Only for what [HostMethod] cannot find: an unknown class, or a method known by what its code does. */
 abstract class MethodQuery(version: Int, val find: FindMethod.(QueryContext) -> Unit) : SingleMethodQuery(version)
 
-/** Exactly one field. */
-abstract class FieldQuery(version: Int, val find: FindField.(QueryContext) -> Unit) : Query(version)
+/** Exactly one field, found by DexKit or by reflection. */
+sealed class SingleFieldQuery(version: Int) : Query(version)
+
+/** Found by DexKit. Only for what [HostField] cannot find. */
+abstract class FieldQuery(version: Int, val find: FindField.(QueryContext) -> Unit) : SingleFieldQuery(version)
 
 /** As many methods as [count] allows. */
 abstract class MethodsQuery(version: Int, val count: IntRange, val find: FindMethod.(QueryContext) -> Unit) : Query(version) {

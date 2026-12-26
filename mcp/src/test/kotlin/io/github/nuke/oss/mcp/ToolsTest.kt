@@ -54,7 +54,7 @@ class ToolsTest {
     }
 
     @Test fun errorsAreResults() {
-        result = CapResult.Err(CapError(ErrorCode.UNAVAILABLE, "no", true, listOf(LockReason(LockKind.STUB, "nt.X", null))))
+        result = CapResult.Err(CapError(ErrorCode.UNAVAILABLE, "no", true, listOf(LockReason(LockKind.QUERY, "nt.X", null))))
         val r = tools[0].call(JSONObject())
         assertTrue(r.isError)
         assertEquals(setOf("code", "message", "retryable", "lockReasons"), r.value.keySet())

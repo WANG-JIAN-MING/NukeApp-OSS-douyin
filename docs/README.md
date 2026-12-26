@@ -17,7 +17,7 @@
 | [09 MCP](09-mcp.md) | 服务位置、传输、鉴权与令牌、工具生成、权限 |
 | [10 配置界面](10-webui.md) | 抖音内入口与容器、React 技术栈与体积、Bridge 协议、页面 |
 | [11 诊断](11-diagnostics.md) | 可用性状态、失败记录与锁定、安全模式、Zygisk 启动记录、诊断报告 |
-| [12 宿主访问](12-host-access.md) | Stub、HybridClassLoader、宿主服务、模块资源、隐藏 API |
+| [12 宿主访问](12-host-access.md) | 查询与按名读取、ClassLoader、宿主服务、模块资源、隐藏 API |
 | [13 构建与体积](13-build-and-size.md) | 工具链、依赖白名单、体积措施与预算、检查任务、测试分层 |
 | [14 概念与写法](14-concepts.md) | 各层概念与代码写法速览；适合先读 |
 

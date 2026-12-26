@@ -29,10 +29,10 @@ The project is `NukeApp-OSS`, an Xposed and Zygisk module for Douyin (`com.ss.an
 ## 4 Layers
 
 - Queries (`:query`) find Douyin's code, capabilities (`:capability:*`) operate Douyin, features (`:feature`) change its behavior. The settings page, MCP and features call capabilities through one client and never each other. `docs/02-project-structure.md` has the dependency table; `checkBoundaries` enforces it.
-- Use `HostMethod` when the class name is known and a DexKit query when it is not. Every query says what it is anchored on. A query that finds nothing or too much locks what depends on it; never take the first match.
+- Use `HostClass`, `HostMethod` and `HostField` when the class name is known and a DexKit query when it is not. Every query says what it is anchored on. A query that finds nothing or too much locks what depends on it; never take the first match.
 - Features, capabilities and queries register by annotation; KSP generates the catalog. Never edit generated files or keep a hand-written list.
 - A feature declares every query, capability and event it uses in `@Requires` or `@Optional`, picks the narrowest Hook verb, and does not start threads or keep an Activity or View beyond its scope.
-- Framework APIs appear only in `:core:loader`, Douyin's classes only in modules with `compileOnly(:stub:douyin)`. Neither reaches the APK.
+- Framework APIs appear only in `:core:loader`. Douyin's classes are never imported and there are no stubs of them: take classes, methods and fields from queries, and use `Members` only for objects whose class is not known before (docs/12).
 - Visible text lives in `:i18n` in three languages: English in `values/`, Simplified Chinese in `values-zh/`, Traditional Chinese in `values-b+zh+Hant/`. Write all three together; `checkStrings` fails otherwise.
 - Icons of the settings page come from Phosphor; do not draw your own. Reuse `ui/web/src/nukeui`.
 

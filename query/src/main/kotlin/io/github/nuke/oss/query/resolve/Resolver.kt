@@ -2,6 +2,8 @@ package io.github.nuke.oss.query.resolve
 
 import io.github.nuke.oss.query.ClassQuery
 import io.github.nuke.oss.query.FieldQuery
+import io.github.nuke.oss.query.HostClass
+import io.github.nuke.oss.query.HostField
 import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
@@ -11,13 +13,15 @@ import java.lang.reflect.Field
 
 /** Turns cached descriptors into reflection objects of the host's [loader]. Classes are not initialized. */
 class Resolver(private val loader: ClassLoader) {
-    /** A Class, Method, Constructor or Field per descriptor; a HostMethod needs none. Throws ReflectiveOperationException. */
+    /** A Class, Method, Constructor or Field per descriptor; those of known classes need none. Throws ReflectiveOperationException. */
     fun resolve(query: Query, descriptors: List<String>): List<Any> = reflecting {
         when (query) {
             is ClassQuery -> descriptors.map { type(Descriptors.className(it)) }
             is MethodQuery, is MethodsQuery -> descriptors.map { executable(Descriptors.member(it)) }
             is FieldQuery -> descriptors.map { field(Descriptors.member(it)) }
-            is HostMethod -> listOf(single(query))
+            is HostClass -> listOf(type(query.className))
+            is HostMethod -> listOf(single(candidates(query), query.className, query.signature))
+            is HostField -> listOf(single(candidates(query), query.className, query.declaration))
         }
     }
 
@@ -52,10 +56,15 @@ class Resolver(private val loader: ClassLoader) {
         }
     }
 
-    private fun single(query: HostMethod): Executable {
-        val found = candidates(query)
-        return found.singleOrNull() ?: throw NoSuchMethodException("${found.size} matches for ${query.className}: ${query.signature}")
+    /** The same for fields. */
+    fun candidates(query: HostField): List<Field> = reflecting {
+        val owner = type(query.className)
+        if (query.pattern.name == null) owner.declaredFields.filter(query.pattern::matches)
+        else hierarchy(owner).firstNotNullOfOrNull { c -> c.declaredFields.filter(query.pattern::matches).ifEmpty { null } }.orEmpty()
     }
+
+    private fun <T : Any> single(found: List<T>, owner: String, wanted: String): T =
+        found.singleOrNull() ?: throw ReflectiveOperationException("${found.size} matches for $owner: $wanted")
 
     /** Where a call on [type] looks for its method: superclasses first, then interfaces, and Object for an interface too. */
     private fun hierarchy(type: Class<*>): Set<Class<*>> {

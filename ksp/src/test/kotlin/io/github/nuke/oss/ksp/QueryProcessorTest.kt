@@ -40,7 +40,7 @@ class QueryProcessorTest {
                 @DependsOn(Repo::class, Zed::class) object Load : MethodQuery(1, {})
                 @DependsOn(Zed::class) object Repo : ClassQuery(1, {})
                 object Zed : ClassQuery(1, {})
-                object Stub : HostMethod("x", "void y()")
+                object Known : HostMethod("x", "void y()")
                 const val ANCHOR = "a"
             }
             """,
@@ -50,10 +50,10 @@ class QueryProcessorTest {
         val nodes = registry.lines().map { it.trim() }.filter { it.startsWith("QueryNode(") }
         assertEquals(
             listOf(
+                "QueryNode(\"message.Known\", fixture.q.Msg.Known, emptyList()),",
                 "QueryNode(\"message.Zed\", fixture.q.Msg.Zed, emptyList()),",
                 "QueryNode(\"message.Repo\", fixture.q.Msg.Repo, listOf(\"message.Zed\")),",
                 "QueryNode(\"message.Load\", fixture.q.Msg.Load, listOf(\"message.Repo\", \"message.Zed\")),",
-                "QueryNode(\"message.Stub\", fixture.q.Msg.Stub, emptyList()),",
             ),
             nodes,
         )

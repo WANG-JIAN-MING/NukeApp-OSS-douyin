@@ -17,7 +17,10 @@ interface HostServices {
 }
 
 /** [userService] is Douyin's account service, whose class is obfuscated while its members are not. */
-class DouyinHostServices(private val userService: () -> Any? = ::findUserService) : HostServices {
+class DouyinHostServices(private val userService: () -> Any?) : HostServices {
+    constructor(hostClassLoader: ClassLoader) :
+        this({ Class.forName("com.ss.android.ugc.aweme.account.AccountProxyService", true, hostClassLoader).getMethod("userService").invoke(null) })
+
     private val lastReason = AtomicReference<String?>()
 
     override fun account(): Account? {
@@ -73,8 +76,5 @@ class DouyinHostServices(private val userService: () -> Any? = ::findUserService
     private companion object {
         /** From the size that suits the settings page best to the one that suits it least. */
         val AVATARS = listOf("avatar300x300", "avatarMedium", "avatarThumb", "avatarLarger")
-
-        fun findUserService(): Any? =
-            Class.forName("com.ss.android.ugc.aweme.account.AccountProxyService").getMethod("userService").invoke(null)
     }
 }

@@ -81,7 +81,7 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
       { id: "conversation.mark_read", kind: "CAPABILITY", risk: "WRITE", available: true, pending: false, reasons: [] },
       { id: "feed.like", kind: "CAPABILITY", risk: "WRITE", available: false, pending: false, reasons: [{ kind: "CAPABILITY", subjectId: "feed.like", detail: "No handler in this process" }] },
       { id: "message.received", kind: "EVENT", risk: "READ", available: true, pending: false, reasons: [] },
-      { id: "message.send", kind: "CAPABILITY", risk: "WRITE", available: false, pending: true, reasons: [{ kind: "CAPABILITY", subjectId: "message.send", detail: null }, { kind: "STUB", subjectId: "nt.SendMsg", detail: "PENDING" }] },
+      { id: "message.send", kind: "CAPABILITY", risk: "WRITE", available: false, pending: true, reasons: [{ kind: "CAPABILITY", subjectId: "message.send", detail: null }, { kind: "QUERY", subjectId: "nt.SendMsg", detail: "PENDING" }] },
     ],
   }),
   "module.queries.rescan": () => {

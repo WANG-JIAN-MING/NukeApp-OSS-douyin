@@ -2,6 +2,8 @@ package io.github.nuke.oss.query.scan
 
 import io.github.nuke.oss.query.ClassQuery
 import io.github.nuke.oss.query.FieldQuery
+import io.github.nuke.oss.query.HostClass
+import io.github.nuke.oss.query.HostField
 import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
@@ -62,7 +64,9 @@ class QueryRunner(private val nodes: List<QueryNode>, private val resolver: Reso
                 val failed = node.dependsOn.firstOrNull { results.getValue(it).status != QueryStatus.OK }
                 results[node.id] = when {
                     failed != null -> QueryEntry(node.query.version, QueryStatus.DEPENDENCY_FAILED, cause = failed)
-                    node.query is HostMethod -> reflect(node.query)
+                    node.query is HostClass -> reflect(node.query, node.query.className) { resolver.resolve(node.query, emptyList()) }
+                    node.query is HostMethod -> reflect(node.query, "${node.query.className}: ${node.query.signature}") { resolver.candidates(node.query) }
+                    node.query is HostField -> reflect(node.query, "${node.query.className}: ${node.query.declaration}") { resolver.candidates(node.query) }
                     else -> scan(node, opened ?: scanner().also { opened = it }, results)
                 }
                 progress(++done, missing.size)
@@ -73,10 +77,10 @@ class QueryRunner(private val nodes: List<QueryNode>, private val resolver: Reso
         return results
     }
 
-    private fun reflect(query: HostMethod): QueryEntry = try {
-        val count = resolver.candidates(query).size
+    private inline fun reflect(query: Query, wanted: String, candidates: () -> List<Any>): QueryEntry = try {
+        val count = candidates().size
         when (count) {
-            0 -> QueryEntry(query.version, QueryStatus.NOT_FOUND, cause = "${query.className}: ${query.signature}")
+            0 -> QueryEntry(query.version, QueryStatus.NOT_FOUND, cause = wanted)
             1 -> QueryEntry(query.version, QueryStatus.OK)
             else -> QueryEntry(query.version, QueryStatus.AMBIGUOUS, count = count)
         }

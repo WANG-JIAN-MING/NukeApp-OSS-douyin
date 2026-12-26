@@ -46,22 +46,6 @@ object ApkContentRules {
         if (missing.isEmpty()) null else "$type lacks $missing, which native code looks up"
     }
 
-    /**
-     * R8 removes the methods that only the host calls when it cannot see the host's interface. [methodsOf] names the methods
-     * of an interface, or is null for one that :stub:douyin does not have.
-     */
-    fun missingCallbacks(classes: List<DexClass>, hostPrefixes: List<String>, methodsOf: (String) -> Set<String>?): List<String> {
-        val prefixes = descriptorPrefixes(hostPrefixes)
-        val byName = classes.associateBy { it.name }
-        return classes.filterNot { it.isAbstract }.flatMap { c ->
-            val present = generateSequence(c) { byName[it.superclass] }.flatMap { it.virtualMethods }.toSet()
-            c.interfaces.filter { i -> prefixes.any(i::startsWith) }.mapNotNull { i ->
-                val missing = methodsOf(i)?.minus(present) ?: return@mapNotNull "${c.name} implements $i, which :stub:douyin does not have"
-                if (missing.isEmpty()) null else "${c.name} implements $i without $missing; does R8 see :stub:douyin?"
-            }
-        }
-    }
-
     /** Entry metadata files must match what [EntryMetadata] renders, and the classes they name must be in the dex. */
     fun entryViolations(
         entryNames: List<String>,

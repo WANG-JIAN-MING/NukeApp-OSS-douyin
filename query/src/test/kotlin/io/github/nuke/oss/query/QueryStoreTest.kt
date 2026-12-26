@@ -13,7 +13,7 @@ class QueryStoreTest {
     private object Owner : ClassQuery(1, {})
     private object Length : MethodQuery(1, {})
     private object New : MethodQuery(1, {})
-    private object Stub : HostMethod("java.lang.String", "int length()")
+    private object Known : HostMethod("java.lang.String", "int length()")
 
     private var loads = 0
     private val loader = object : ClassLoader(javaClass.classLoader) {
@@ -25,7 +25,7 @@ class QueryStoreTest {
     private val store = QueryStore(
         listOf(
             QueryNode("s.Owner", Owner, emptyList()), QueryNode("s.Length", Length, listOf("s.Owner")),
-            QueryNode("s.New", New, listOf("s.Length")), QueryNode("s.Stub", Stub, emptyList()),
+            QueryNode("s.New", New, listOf("s.Length")), QueryNode("s.Known", Known, emptyList()),
         ),
         loader,
     )
@@ -73,7 +73,7 @@ class QueryStoreTest {
                 "s.Owner" to QueryEntry(1, QueryStatus.AMBIGUOUS, count = 3),
                 "s.Length" to QueryEntry(1, QueryStatus.DEPENDENCY_FAILED, cause = "s.Owner"),
                 "s.New" to QueryEntry(1, QueryStatus.DEPENDENCY_FAILED, cause = "s.Length"),
-                "s.Stub" to QueryEntry(Stub.version, QueryStatus.NOT_FOUND, cause = "no method"),
+                "s.Known" to QueryEntry(Known.version, QueryStatus.NOT_FOUND, cause = "no method"),
             ),
         )
         assertEquals(
@@ -83,7 +83,7 @@ class QueryStoreTest {
             ),
             store.snapshot().reasons("s.New"),
         )
-        assertEquals(listOf(LockReason(LockKind.STUB, "s.Stub", "NOT_FOUND: no method")), store.snapshot().reasons("s.Stub"))
+        assertEquals(listOf(LockReason(LockKind.QUERY, "s.Known", "NOT_FOUND: no method")), store.snapshot().reasons("s.Known"))
     }
 
     @Test fun damagedCausesDoNotLoop() {

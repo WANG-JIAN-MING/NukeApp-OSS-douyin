@@ -19,7 +19,7 @@ class TrimSharePanelTest {
     }
 
     private val show = Panel::class.java.declaredMethods.single { it.name == "show" }
-    private val scope = FakeScope(lists = mapOf(ShareQueries.ShowActions to listOf(show)))
+    private val scope = FakeScope(mapOf(ShareQueries.ShowActions to listOf(show)))
 
     private fun shown(vararg items: Any?): List<Any?> {
         var shown: List<Any?> = emptyList()

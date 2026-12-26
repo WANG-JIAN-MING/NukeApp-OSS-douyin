@@ -1,8 +1,6 @@
 -repackageclasses 'nk'
 -allowaccessmodification
-# Host and framework classes are compileOnly. Keep the host list in step with core/host/host-prefixes.txt.
--dontwarn com.ss.**
--dontwarn com.bytedance.**
+# The framework APIs are compileOnly.
 -dontwarn de.robv.android.xposed.**
 -dontwarn io.github.libxposed.**
 

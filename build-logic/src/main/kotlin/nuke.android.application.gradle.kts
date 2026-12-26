@@ -20,13 +20,6 @@ plugins {
 
 val jvm = catalogVersion("jvm").toInt()
 
-// checkApkContents reads Douyin's interfaces from it.
-val stubJar = configurations.create("hostStubJar") {
-    isCanBeConsumed = false
-    isTransitive = false
-}
-dependencies.add(stubJar.name, dependencies.project(mapOf("path" to ":stub:douyin", "configuration" to "runtimeElements")))
-
 android {
     compileSdk = catalogVersion("compileSdk").toInt()
     defaultConfig {
@@ -148,7 +141,6 @@ androidComponents {
             hostPrefixesFile.set(isolated.rootProject.projectDirectory.file("core/host/host-prefixes.txt"))
             hostScopeFile.set(layout.projectDirectory.file("host-scope.properties"))
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
-            hostStubs.from(stubJar, androidComponents.sdkComponents.bootClasspath)
             marker.set(layout.buildDirectory.file("checks/apk-contents.ok"))
         }
         val checkInstaller = tasks.register<CheckInstallerTask>("checkInstaller") {

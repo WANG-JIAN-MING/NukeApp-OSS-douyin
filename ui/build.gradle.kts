@@ -66,7 +66,6 @@ androidComponents {
 
 dependencies {
     implementation(project(":feature:api"))
-    compileOnly(project(":stub:douyin"))
     // android.jar's org.json is an empty stub in unit tests; the device provides the real one.
     testImplementation(libs.json)
 }

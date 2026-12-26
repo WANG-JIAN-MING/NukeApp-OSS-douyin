@@ -8,8 +8,6 @@ import android.os.Process
 import io.github.nuke.oss.BuildConfig
 import io.github.nuke.oss.feature.api.runtime.FeatureManager
 import io.github.nuke.oss.generated.app.ModuleCatalog
-import io.github.nuke.oss.host.classloader.HybridClassLoaders
-import io.github.nuke.oss.host.classloader.InstallResult
 import io.github.nuke.oss.host.lifecycle.HostLifecycle
 import io.github.nuke.oss.host.service.DouyinHostServices
 import io.github.nuke.oss.host.storage.AtomicFile
@@ -52,7 +50,7 @@ import kotlin.concurrent.thread
 
 /**
  * Loaded by name from the entries (LoaderProfiles.APPLICATION_PROFILE). Runs the startup order of docs/01 section 5:
- * class loader, failure records and Hook dispatch, then storage and module resources at ATTACH, and the boot marker
+ * failure records and Hook dispatch, then storage and module resources at ATTACH, and the boot marker
  * cleared after the first frame in the main process.
  */
 class ApplicationLoaderProfile : LoaderProfile {
@@ -77,14 +75,6 @@ class ApplicationLoaderProfile : LoaderProfile {
         )
         // Douyin has many child processes; where no feature runs, nothing is worth its time and memory.
         if (!main && ModuleCatalog.features.none { kind in it.processes }) return
-
-        when (val result = HybridClassLoaders.install(env.moduleClassLoader, env.hostClassLoader)) {
-            is InstallResult.Failed -> {
-                Log.i("hybrid_classloader result=Failed")
-                Log.e("hybrid_classloader failed", result.error)
-            }
-            else -> Log.i("hybrid_classloader result=$result")
-        }
 
         val recorder = FailureRecorder(FailureContext("unknown", "pending", env.kind, buildId, process))
         val features = AtomicReference<FeatureManager?>()
@@ -144,16 +134,9 @@ class ApplicationLoaderProfile : LoaderProfile {
             }
             Log.i("storage_ready process=$process generation=${store.current.generation} safe_mode=$safeMode")
 
-            // Before anything below touches a class of Douyin: a class once found stays with its loader.
-            val hostLoader = HostLoaders.current(env.hostClassLoader, app.classLoader) { patched ->
-                if (HybridClassLoaders.retarget(env.moduleClassLoader, patched)) {
-                    Log.i("host_classloader replaced")
-                } else {
-                    val error = IllegalStateException("The module still sees the classes Douyin had before its hot patch")
-                    recorder.record(OwnerType.SYSTEM, "system.host_classloader", FailurePhase.STARTUP, error)
-                    Log.e("host_classloader not followed", error)
-                }
-            }
+            // A hot patch may have replaced the class loader the framework reported; Hooks on that one's classes would never run.
+            val hostLoader = app.classLoader ?: env.hostClassLoader
+            if (hostLoader !== env.hostClassLoader) Log.i("host_classloader replaced")
             val queries = QuerySession(
                 ModuleCatalog.queries, hostLoader, { QueryCache(AtomicFile(File(dir, "query/cache.json"))) },
                 { hostIdentity(app, hostLoader) },
@@ -167,7 +150,7 @@ class ApplicationLoaderProfile : LoaderProfile {
             val mcpFile = AtomicFile(File(dir, "mcp.json"))
             val mcpStore = McpStore({ if (main) mcpFile.read() else null }, { text -> mcpFile.update { text } }, System::currentTimeMillis)
             // Capabilities act for the account, which only the main process has.
-            val services = DouyinHostServices()
+            val services = DouyinHostServices(hostLoader)
             val contracts = CapabilityHost(
                 ModuleCatalog.capabilities, ModuleCatalog.events, if (main) ModuleCatalog.handlers else emptyList(),
                 if (main) ModuleCatalog.sources else emptyList(), safeMode, queries.store, services,

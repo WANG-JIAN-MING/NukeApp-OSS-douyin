@@ -10,9 +10,9 @@ import java.lang.reflect.Method
  */
 interface QueryResults {
     fun isAvailable(query: Query): Boolean
-    fun clazz(query: ClassQuery): Class<*>
+    fun clazz(query: SingleClassQuery): Class<*>
     fun method(query: SingleMethodQuery): Method
     fun constructor(query: SingleMethodQuery): Constructor<*>
-    fun field(query: FieldQuery): Field
+    fun field(query: SingleFieldQuery): Field
     fun methods(query: MethodsQuery): List<Method>
 }
