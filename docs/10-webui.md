@@ -10,7 +10,7 @@
 
 **入口**：系统功能 `system.settings_entry`（位于 `:ui`）在抖音设置页加一行"NukeApp-OSS"。
 
-- 主入口：设置页（`DouYinSettingNewVersionActivity` 或 `SettingNewVersionActivity`）显示时，在它的列表顶部加一组，里面是用抖音自己的行控件 `CommonItemView` 做的一行。列表按视图结构查找，不依赖任何查询，所以不用等扫描；结构不符时不加，写一条失败记录，只留备用入口。**待真机验证**。
+- 主入口：设置页（`DouYinSettingNewVersionActivity` 或 `SettingNewVersionActivity`）显示时，在它的列表第二位加一组，里面是用抖音自己的行控件 `CommonItemView` 做的一行。列表按视图结构查找，不依赖任何查询，所以不用等扫描；结构不符时不加，写一条失败记录，只留备用入口。**待真机验证**。
 - 备用入口：不依赖任何查询，只依赖 Android 框架类。模块经 `Instrumentation.callActivityOnCreate` 与 `callActivityOnNewIntent` 观察宿主的所有 Activity，发现 Intent 带有 extra `io.github.nuke.oss.open_settings=true` 时，在下一个恢复到前台的 Activity 上打开配置界面（抖音已在运行时 extra 会走 `onNewIntent`）。触发方式有两种：模块自身 App 里的"在抖音中打开设置"按钮（用抖音的启动 Intent 加上该 extra，模块清单需用 `<queries>` 声明抖音包名）；没有安装 APK 的 Zygisk 用户执行 `adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.ss.android.ugc.aweme --ez io.github.nuke.oss.open_settings true`。这样即使查询全部失败，用户仍能打开诊断页。
 - 打开设置不改变任何配置，所以不校验是谁发出的 Intent。
 

@@ -16,9 +16,9 @@
 
 ```kotlin
 // :query  io.github.nuke.oss.query.defs
-@QueryGroup("share")
+@QueryGroup("sharing")
 object ShareQueries {
-    /** Anchors: the name of the parameter, which Kotlin's null check keeps as a string, and the item type of the list. */
+    /** Give the row of share actions its items. The class is known by one of two logs. */
     object ShowActions : MethodsQuery(version = 1, count = 1..8, find = { ... })
 }
 ```
@@ -151,9 +151,9 @@ object NewIntent : HostMethod(INTENT, "<init>(android.content.Context, Class)")
   "identity": "sha256 of the identity fields",
   "generation": 7,
   "entries": {
-    "share.ShowActions": { "v": 1, "status": "OK", "result": ["Lcom/a/b;->c(Ljava/lang/String;I)V"] },
-    "share.Panel": { "v": 1, "status": "AMBIGUOUS", "count": 3 },
-    "share.PanelShow": { "v": 1, "status": "DEPENDENCY_FAILED", "cause": "share.Panel" }
+    "sharing.ShowActions": { "v": 1, "status": "OK", "result": ["Lcom/a/b;->c(Ljava/lang/String;I)V"] },
+    "sharing.Panel": { "v": 1, "status": "AMBIGUOUS", "count": 3 },
+    "sharing.PanelShow": { "v": 1, "status": "DEPENDENCY_FAILED", "cause": "sharing.Panel" }
   }
 }
 ```
