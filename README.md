@@ -55,7 +55,7 @@ NukeApp-OSS 是给**抖音**（`com.ss.android.ugc.aweme`）用的 Xposed / Zygi
 
 ### Zygisk
 
-1. 把同一个 APK 改名为 `.zip`，或在模块应用里导出「Zygisk 安装包」。不需要另外安装 APK。
+1. 把同一个 APK 改名为 `.zip`，或在模块应用里导出「Zygisk安装包」。不需要另外安装 APK。
 2. 在 root 管理器里从本地安装这个 zip。
 3. 确认 Zygisk 已开启，并且抖音**不在**排除列表（DenyList）里。
 4. 重启手机。
@@ -118,6 +118,7 @@ NukeApp-OSS 是给**抖音**（`com.ss.android.ugc.aweme`）用的 Xposed / Zygi
 - 界面与设计：[QAuxiliary](https://github.com/cinit/QAuxiliary)（cinit）、[Phosphor Icons](https://github.com/phosphor-icons/core)。
 - 注入与 Hook：[LSPlant](https://github.com/LSPosed/LSPlant) 和 [DexBuilder](https://github.com/LSPosed/DexBuilder)（LSPosed）、[Dobby](https://github.com/jmpews/Dobby)（jmpews）、[xDL](https://github.com/hexhacking/xDL)（hexhacking）、[Zygisk 示例模块](https://github.com/topjohnwu/zygisk-module-sample)的 API 头文件（topjohnwu）、Xposed API 与 libxposed。
 - 查找：[DexKit](https://github.com/LuckyPray/DexKit)（LuckyPray）。
+- 语音：[Silk-Codec-Android](https://github.com/YunJavaPro/Silk-Codec-Android)（YunJavaPro）。
 - 配置界面：[React](https://github.com/facebook/react)。
 
 ## Star History

@@ -40,6 +40,8 @@
 
 新增任何运行时依赖：在本表登记，并在同一次提交中附上 `apkSizeReport` 的前后对比。
 
+libxposed service 经 R8 后在 dex 中约占 5 KB（未压缩，`apkanalyzer dex packages` 的读数），整个 dex 为 987 KB。
+
 ## 3. 体积措施
 
 `:app` 的关键配置（示意）：
