@@ -61,6 +61,8 @@ export class Store {
   };
   private readonly subscribers = new Set<() => void>();
   private readonly queues = new Map<string, { tail: Promise<void>; waiting: number }>();
+  /** Changes of anything but features that are under way. */
+  private readonly changes = new Set<Promise<void>>();
   private readonly layers: (() => void)[] = [];
   /** What waited for a restart when the page opened; the user knows about that. */
   private waiting = new Set<string>();
@@ -222,7 +224,7 @@ export class Store {
   }
 
   setSettings(change: Partial<Settings>): Promise<void> {
-    return this.attempt(async () => this.set({ settings: await endpoint(this.bridge, "module.settings.set", change) }));
+    return this.change(async () => this.set({ settings: await endpoint(this.bridge, "module.settings.set", change) }));
   }
 
   /** Shows `change` until the next answer; for what is being dragged. */
@@ -232,7 +234,7 @@ export class Store {
 
   /** Null takes the picture away. */
   setBackground(background: string | null): Promise<void> {
-    return this.attempt(async () => {
+    return this.change(async () => {
       await endpoint(this.bridge, "module.background.set", { data: background });
       this.set({ background });
       this.preview({ hasBackground: background !== null });
@@ -257,7 +259,7 @@ export class Store {
   }
 
   setSafeMode(on: boolean): Promise<void> {
-    return this.attempt(async () => {
+    return this.change(async () => {
       await endpoint(this.bridge, "module.safe_mode.set", { on });
       await this.loadDiagnostics();
     });
@@ -272,7 +274,7 @@ export class Store {
   /** True when the backup was applied. */
   async importConfig(text: string): Promise<boolean> {
     let done = false;
-    await this.attempt(async () => {
+    await this.change(async () => {
       await endpoint(this.bridge, "module.config.import", { text });
       await Promise.all([this.loadFeatures(), this.loadSettings()]);
       done = true;
@@ -352,11 +354,11 @@ export class Store {
   }
 
   setMcp(change: Partial<McpSettings> & { destructive?: string[] }): Promise<void> {
-    return this.attempt(async () => this.set({ mcp: await endpoint(this.bridge, "module.mcp.set", change) }));
+    return this.change(async () => this.set({ mcp: await endpoint(this.bridge, "module.mcp.set", change) }));
   }
 
   resetMcp(): Promise<void> {
-    return this.attempt(async () => this.set({ mcp: await endpoint(this.bridge, "module.mcp.reset", {}) }));
+    return this.change(async () => this.set({ mcp: await endpoint(this.bridge, "module.mcp.reset", {}) }));
   }
 
   /** The secret, which nobody can read again; null when the token was not created. */
@@ -383,7 +385,7 @@ export class Store {
   /** True when the data was cleared. */
   async clearData(): Promise<boolean> {
     let done = false;
-    await this.attempt(async () => {
+    await this.change(async () => {
       await endpoint(this.bridge, "module.data.clear", {});
       done = true;
       this.notify("web_clear_data_done");
@@ -405,6 +407,13 @@ export class Store {
     } catch (e) {
       this.set({ notice: { kind: "error", key: "web_action_failed", detail: describe(e) } });
     }
+  }
+
+  /** Like attempt, for what is stored; the page does not close before it is. */
+  private change(action: () => Promise<void>): Promise<void> {
+    const change = this.attempt(action).finally(() => this.changes.delete(change));
+    this.changes.add(change);
+    return change;
   }
 
   /** Failures are not announced, so whoever shows them asks. */
@@ -438,8 +447,8 @@ export class Store {
 
   /** Runs `then` once changes that are under way have reached the storage, or after a second. */
   private saved(then: () => void) {
-    if (this.queues.size === 0) return then();
-    const all = Promise.all([...this.queues.values()].map((q) => q.tail));
+    if (this.queues.size === 0 && this.changes.size === 0) return then();
+    const all = Promise.all([...this.changes, ...[...this.queues.values()].map((q) => q.tail)]);
     void Promise.race([all, new Promise((done) => setTimeout(done, 1000))]).then(then);
   }
 
@@ -495,7 +504,7 @@ export class Store {
   }
 
   applyTemplate(id: string): Promise<void> {
-    return this.attempt(async () => {
+    return this.change(async () => {
       await endpoint(this.bridge, "module.templates.apply", { id });
       await this.loadFeatures();
     });

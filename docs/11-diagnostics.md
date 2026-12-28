@@ -150,4 +150,4 @@ bootstrap_returned | bootstrap_failed:<原因> | skipped:crashed starts
 - **级别**：`ok`；`info`，常见于本模块的用户（Root、解锁），只提示；`warn`，系统的某项保护被削弱；`alert`，进程里有调试器、注入或插桩工具，或代码被改过；`unknown`，读不到，不等于没问题。
 - **标志位与绊线**：每项检测会置位相关的标志，共 29 个，分硬证据、弱证据、设备状态、备注四类。硬证据自己就触发绊线，弱证据与 `KERNEL_TAMPER` 只在有硬证据时一起计入。所以只是 Root 过的手机不会触发。
 - **结论**：有 `alert` 或绊线触发为"发现了调试器、注入或插桩工具"；否则有 `warn` 为"某项保护被削弱"；全部读不到为"没能检测"；其余为"没有发现问题"。
-- **局限**：能 Hook libc 或系统的工具可以让读数失真；Root 管理器会对应用隐藏 `su`；`selinux_policy` 与结构探针是经验值。调试版与 Zygisk 方式没有加载 `libnuke_guard.so`，`signature_path` 显示未知。
+- **局限**：能 Hook libc 或系统的工具可以让读数失真；Root 管理器会对应用隐藏 `su`；`selinux_policy` 与结构探针是经验值。调试版与 Zygisk 方式没有加载 `libnuke_guard.so`，`signature_path` 显示未知。应用自己也可能改写 libc 的代码（用于监控或修复），那样没有注入也会报 `alert`；抖音是否这样做还没有在真机上确认。

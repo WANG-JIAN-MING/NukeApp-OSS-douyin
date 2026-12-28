@@ -277,6 +277,29 @@ test("safe mode for the next start is worth the question, too", async () => {
   expect([store.get().leaving, closed]).toEqual([true, 0]);
 });
 
+test("closing waits for changes besides those of features, too", async () => {
+  await ready();
+  void store.setSafeMode(true);
+  await settle();
+  store.close();
+  // Closing ends the bridge, and what it has not done yet is never done.
+  expect([store.get().leaving, closed]).toEqual([false, 0]);
+  take("module.safe_mode.set").resolve({});
+  await settle();
+  take("module.diagnostics.get").resolve({ failures: [], safeMode: false, safeModeNextStart: true });
+  await settle();
+  expect([store.get().leaving, closed]).toEqual([true, 0]);
+
+  await ready();
+  void store.setSettings({ theme: "dark" });
+  await settle();
+  store.close();
+  expect(closed).toBe(0);
+  take("module.settings.set").reject(new BridgeFailure("INTERNAL", "disk full"));
+  await settle();
+  expect(closed).toBe(1);
+});
+
 test("a template shows what it switched on", async () => {
   await ready();
   void store.applyTemplate("essentials");
