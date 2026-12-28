@@ -1,5 +1,5 @@
 import { type Bridge, BridgeFailure, endpoint } from "./bridge/client";
-import type { Account, AppStatus, Capability, DeviceReport, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Template, Theme, TokenSpec } from "./bridge/protocol";
+import type { Account, AppStatus, Capability, DeviceReport, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, ImAnswer, ImRequest, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Template, Theme, TokenSpec } from "./bridge/protocol";
 import type { StringKey } from "./i18n/keys.gen";
 
 export interface Notice { kind: "info" | "error"; key: StringKey; detail?: string }
@@ -28,6 +28,8 @@ export interface AppState {
   notice: Notice | null;
   /** The page is about to close, and something new waits for a restart. */
   leaving: boolean;
+  /** A raw request is under way. */
+  sending: boolean;
 }
 
 export const describe = (e: unknown): string =>
@@ -55,7 +57,7 @@ function coalesced(action: () => Promise<void>): () => void {
 export class Store {
   private state: AppState = {
     phase: "loading", error: "", mode: "host", info: { version: "", buildId: "", buildType: "" }, strings: {}, theme: "light",
-    insets: {}, features: null, diagnostics: null, settings: null, background: null, queries: null, capabilities: null, mcp: null, account: null, app: null, notice: null, leaving: false,
+    insets: {}, features: null, diagnostics: null, settings: null, background: null, queries: null, capabilities: null, mcp: null, account: null, app: null, notice: null, leaving: false, sending: false,
   };
   private readonly subscribers = new Set<() => void>();
   private readonly queues = new Map<string, { tail: Promise<void>; waiting: number }>();
@@ -456,6 +458,33 @@ export class Store {
       await new Promise((done) => setTimeout(done, 3000));
       this.set({ notice: { kind: "error", key: "web_restart_failed" } });
     });
+  }
+
+  /** Protobuf for a message written as JSON; throws what is wrong with it. */
+  async encode(message: unknown): Promise<string> {
+    return (await endpoint(this.bridge, "protocol.proto_encode", { message })).bytes;
+  }
+
+  /** Protobuf as JSON; null when it is none. */
+  async decode(bytes: string): Promise<unknown> {
+    try {
+      return (await endpoint(this.bridge, "protocol.proto_decode", { bytes })).message;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Sends a raw request once. Null while another one is under way, which it does not disturb; else the answer, or why there is none. */
+  async sendRequest(request: ImRequest): Promise<ImAnswer | string | null> {
+    if (this.state.sending) return null;
+    this.set({ sending: true });
+    try {
+      return await endpoint(this.bridge, "protocol.im_send", request);
+    } catch (e) {
+      return describe(e);
+    } finally {
+      this.set({ sending: false });
+    }
   }
 
   /** Those that new users are offered; none when they cannot be read. */

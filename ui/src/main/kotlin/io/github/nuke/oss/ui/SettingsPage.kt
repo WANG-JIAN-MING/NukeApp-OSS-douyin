@@ -55,9 +55,9 @@ class SettingsPage(
     private val onClose: () -> Unit,
 ) : AutoCloseable {
     private val html = assets.open(PAGE).use { it.readBytes().toString(Charsets.UTF_8) }
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "nuke-bridge").apply { isDaemon = true } }
+    private val workers = List(2) { n -> Executors.newSingleThreadExecutor { Thread(it, "nuke-bridge-$n").apply { isDaemon = true } } }
     private val web = PageView(activity)
-    private val session = BridgeSession(backend, worker, ::evaluate, Host())
+    private val session = BridgeSession(backend, workers[0], workers[1], ::evaluate, Host())
     private var dark = isDark
     private val removeListener = backend.addListener { method, _ -> if (method == "config.changed") activity.runOnUiThread(::updateTheme) }
 
@@ -97,7 +97,7 @@ class SettingsPage(
         released = true
         removeListener()
         session.close()
-        worker.shutdown()
+        workers.forEach { it.shutdown() }
         (web.parent as? ViewGroup)?.removeView(web)
         web.destroy()
     }

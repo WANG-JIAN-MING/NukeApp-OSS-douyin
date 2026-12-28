@@ -3,8 +3,8 @@ import { mount } from "../App";
 import { BridgeFailure, type Bridge } from "../bridge/client";
 import type { AppStatus, Diagnostics, Endpoints, Feature, FeatureOption, Json, LockReason, McpState, Queries, Settings } from "../bridge/protocol";
 
-// A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, app=<state>, welcome, alert, caution, and
-// open=<text>|<text>…, which clicks the topmost button with each text in turn; accent=rrggbb, and picture with blur, dim, card
+// A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, app=<state>, welcome, dev, alert, caution, and
+// open=<text>|<text>…, which clicks the topmost button with each text in turn, or fills the field <label>=<value>; accent=rrggbb, and picture with blur, dim, card
 // and cardblur for the look.
 const query = new URLSearchParams(location.search);
 const listeners = new Map<string, (params: unknown) => void>();
@@ -45,7 +45,7 @@ let features: Feature[] = query.has("empty") ? [] : [
   ...["playback", "quality", "video", "gestures", "danmaku", "ads", "comments", "chat_extras", "profile", "wellbeing", "system", "other"].map((category): Feature => ({ ...base, id: `${category}.sample`, category, status: "DISABLED", enabled: false })),
   { ...base, id: "privacy.hide_typing", category: "privacy", status: "PENDING", enabled: true },
 ];
-let settings: Settings = { language: (query.get("lang") ?? "system") as Settings["language"], developerMode: false, haptics: false,
+let settings: Settings = { language: (query.get("lang") ?? "system") as Settings["language"], developerMode: query.has("dev"), haptics: false,
   theme: (query.get("theme") ?? "light") as Settings["theme"], accent: query.get("accent") && `#${query.get("accent")}`, recentAccents: ["#123456", "#FEDCBA"],
   backgroundBlur: Number(query.get("blur") ?? 0), backgroundDim: Number(query.get("dim") ?? 0), cardOpacity: Number(query.get("card") ?? 100), cardBlur: query.has("cardblur"),
   welcomed: !query.has("welcome"), hasBackground: query.has("picture") };
@@ -162,6 +162,9 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
   "module.mcp.tokens.revoke": ({ id }) => { mcp = { ...mcp, tokens: mcp.tokens.filter((k) => k.id !== id) }; return {}; },
   "module.mcp.tokens.revoke_all": () => { mcp = { ...mcp, tokens: [] }; return {}; },
   "module.mcp.reset": () => (mcp = { ...mcp, damaged: false, enabled: false, running: false, tokens: [] }),
+  "protocol.proto_encode": () => ({ bytes: "CAcSBHRleHQ=" }),
+  "protocol.proto_decode": () => ({ message: { 1: 7, 2: "text", 6: { 100: { $varint: "7412345678901234567" } } } }),
+  "protocol.im_send": () => ({ status: 0, error: null, body: "CAcSBHRleHQ=" }),
   "module.templates.get": () => ({ templates: [{ id: "essentials", features: Array(7).fill("") }, { id: "recommended", features: Array(22).fill("") }] }),
   "module.templates.apply": () => ({}),
   "module.link.open": () => ({}),
@@ -195,6 +198,13 @@ const bridge = {
 
 mount(bridge);
 const click = (text: string) => {
+  const [, label, value] = /^(.+?)=(.*)$/.exec(text) ?? [];
+  const field = label && document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`input[aria-label="${label}"], textarea[aria-label="${label}"]`);
+  if (field) {
+    // React only hears of a value that was not set through its own setter.
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field) as object, "value")!.set!.call(field, value);
+    return void field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
   const buttons = [...document.querySelectorAll("button")].reverse();
   (buttons.find((b) => b.textContent.includes(text)) ?? buttons.find((b) => b.getAttribute("aria-label") === text))?.click();
 };

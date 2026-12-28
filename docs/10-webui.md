@@ -56,7 +56,8 @@ package-lock ───┘                                         │
 
 - 页面 → Kotlin：WebView 上注册的 `@JavascriptInterface` 对象只有一个方法 `postMessage(json: String)`。
 - Kotlin → 页面：`evaluateJavascript("window.__nukeBridge.receive(<json>)")`，用于返回结果和推送通知。
-- 所有调用都是异步的，Kotlin 侧在工作线程处理，不阻塞 WebView 线程。
+- 所有调用都是异步的，Kotlin 侧在工作线程处理，不阻塞 WebView 线程。管理端点和能力各用一个线程：能力可能要等抖音的服务器，不能让其它操作排在它后面。
+- 页面等 15 秒没有结果就报 `TIMEOUT`；`protocol.im_send` 和 `pet.get` 等得更久，比能力自己的时限略长（`client.ts` 的 `SLOW`）。
 
 | 方法 | 说明 |
 |---|---|
@@ -81,6 +82,7 @@ Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`u
 | 分类 | 该分类的功能：开关、锁定标记、"重启后生效"标记，开发者模式下显示功能 ID。点开有选项的功能是选项对话框（按 Schema 通用渲染，一起保存），点开锁定的功能是原因链或失败记录。自己会做事的功能另有"运行记录"；喂小火人的食物从好友的小火人读取后选择；好友分组的头像由页面裁成 128 像素的小图，与选项一起保存 |
 | 诊断 | 重新扫描与查询统计、重启抖音、诊断报告、设备检测的入口、清除模块数据、各状态的功能数量、失败记录（查看、清除即解锁）、失败的查询、不可用的能力 |
 | MCP | 开关、监听地址与端口、令牌列表与作用域、每个 `DESTRUCTIVE` 能力的允许开关。审计目前只写日志 |
+| 原始请求 | 开发者模式下才有入口。填命令、收件箱类型、可选的字段号和内容（JSON、Hex 或 Base64），经 `protocol.im_send` 发送；发送前显示大小和前 256 字节并确认，同一时间只有一个。响应可以按三种格式查看和复制。JSON 里超出 2^53 的整数由 `bytes.ts` 改写成 `{"$varint":"…"}`，不会被 JavaScript 舍入 |
 | 设备检测 | 点首页的头像或从诊断页进入，内容见 [11 第 8 节](11-diagnostics.md#8-设备检测) |
 | 设置 | 外观的入口；开发者模式 |
 | 外观 | 主题（跟随系统 / 浅色 / 深色）、语言（跟随系统 / 简体中文 / 繁體中文 / English）、强调色、点击振动；背景图片及其模糊、压暗、卡片不透明度与卡片模糊 |
@@ -98,7 +100,7 @@ Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`u
 
 开源许可的清单与全文在 `src/licenses/`。`licenses.test.ts` 把清单与 `native/third_party.lock.json`、`Cargo.lock`、`package.json` 和版本目录比较，加了依赖却没列出时测试失败。DexKit 自带的第三方代码和传递依赖没有锁文件可比，升级 DexKit 时要人工核对。
 
-能力调试台（按 Schema 生成输入表单，调用并查看结果）尚未实现。
+按 Schema 生成表单的通用能力调试台没有做：调试协议用“原始请求”，其它能力可以经 MCP 调用。
 
 分类页完全由数据驱动：功能描述符给出 ID、分类、状态、选项 Schema，页面用派生字符串键取标题与说明。新增功能不需要改页面代码。
 

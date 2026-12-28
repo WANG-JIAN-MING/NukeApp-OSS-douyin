@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { type BridgeFailure, createBridge } from "./client";
+import { type BridgeFailure, createBridge, endpoint } from "./client";
 
 let sent: { id: number; method: string; params: unknown }[];
 let bridge: ReturnType<typeof createBridge>;
@@ -30,6 +30,15 @@ test("errors carry their code", async () => {
   const b = failure(bridge.call("cap.list", {}));
   bridge.receive({ jsonrpc: "2.0", id: sent[1]!.id, error: { code: -32601, message: "no" } });
   expect(await b).toMatchObject({ code: "PROTOCOL" });
+});
+
+test("what asks Douyin's servers may take longer", async () => {
+  let done = false;
+  const slow = failure(endpoint(bridge, "protocol.im_send", { cmd: 1, inboxType: 1, body: "" })).then((e) => { done = true; return e; });
+  await vi.advanceTimersByTimeAsync(34_000);
+  expect(done).toBe(false);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(await slow).toMatchObject({ code: "TIMEOUT" });
 });
 
 test("a missing answer times out and a late one is ignored", async () => {

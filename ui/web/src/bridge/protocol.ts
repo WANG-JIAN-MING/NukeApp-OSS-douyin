@@ -142,6 +142,11 @@ export interface AppStatus {
   iconShown: boolean;
 }
 
+/** A request to Douyin's message servers. With a tag `body` is only the field of that number in RequestBody. */
+export interface ImRequest { cmd: number; body: string; bodyTag?: number; inboxType: number }
+/** Status 0 is success; null when the answer has none. */
+export interface ImAnswer { status: number | null; error: string | null; body: string }
+
 export interface Template { id: string; features: string[] }
 
 /** A friend or a group, by the id of the conversation. */
@@ -216,8 +221,11 @@ export interface Endpoints {
   "module.mcp.tokens.revoke": [{ id: string }, Empty];
   "module.mcp.tokens.revoke_all": [Empty, Empty];
   "module.mcp.reset": [Empty, McpState];
-  /** A capability; there are more, but the page needs no other yet. */
+  /** From here on capabilities; there are more, but the page needs no others yet. Bytes are Base64. */
   "pet.get": [{ peer: Peer }, { foods: Food[] }];
+  "protocol.im_send": [ImRequest, ImAnswer];
+  "protocol.proto_encode": [{ message: unknown }, { bytes: string }];
+  "protocol.proto_decode": [{ bytes: string }, { message: unknown }];
   /** The module's own app only. */
   "app.status.get": [Empty, AppStatus];
   "app.icon.set": [{ shown: boolean }, Empty];

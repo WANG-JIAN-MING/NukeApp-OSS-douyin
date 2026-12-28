@@ -12,12 +12,13 @@ import { Device } from "./pages/Device";
 import { Diagnostics } from "./pages/Diagnostics";
 import { Home } from "./pages/Home";
 import { Mcp } from "./pages/Mcp";
+import { Requests } from "./pages/Requests";
 import { Settings } from "./pages/Settings";
 import { Standalone } from "./pages/Standalone";
 import { describe, Store } from "./state";
 import "./app.css";
 
-const PAGES: Record<string, (props: { back(): void }) => ReactNode> = { device: Device, diagnostics: Diagnostics, mcp: Mcp, settings: Settings, about: About };
+const PAGES: Record<string, (props: { back(): void }) => ReactNode> = { device: Device, diagnostics: Diagnostics, mcp: Mcp, requests: Requests, settings: Settings, about: About };
 
 function Shell() {
   const { state, store } = useApp();

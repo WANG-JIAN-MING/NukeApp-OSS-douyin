@@ -68,6 +68,7 @@ function Sections({ open }: { open: Open }) {
           status={failures > 0 ? <b style={{ color: "rgb(var(--danger))" }}>!{failures}</b> : undefined} onClick={() => open("diagnostics")}
         />
         <NavRow title={t("web_mcp")} icon={<Badge icon="plugs" />} onClick={() => open("mcp")} />
+        {state.settings?.developerMode && <NavRow title={t("web_requests")} subtitle={t("web_requests_desc")} icon={<Badge icon="terminal" />} onClick={() => open("requests")} />}
         <NavRow title={t("web_tab_settings")} icon={<Badge icon="sliders" />} onClick={() => open("settings")} />
         <NavRow title={t("web_config")} icon={<Badge icon="share" />} onClick={() => setBackup(true)} />
         <NavRow title={t("web_about")} icon={<Badge icon="info" />} onClick={() => open("about")} />

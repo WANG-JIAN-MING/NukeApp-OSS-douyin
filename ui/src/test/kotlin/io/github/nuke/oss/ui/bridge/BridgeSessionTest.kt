@@ -35,7 +35,7 @@ class BridgeSessionTest {
         override fun restart() { restarts++ }
         override fun environment() = JSONObject().put("theme", "dark")
     }
-    private val session = BridgeSession(backend, { it.run() }, { scripts += it }, host)
+    private val session = BridgeSession(backend, { it.run() }, { it.run() }, { scripts += it }, host)
 
     private fun reply(): JSONObject = scripts.single().let {
         assertTrue(it, it.startsWith("window.__nukeBridge.receive(") && it.endsWith(")"))
@@ -83,6 +83,19 @@ class BridgeSessionTest {
         request("ui.pickPicture")
         assertEquals(-32602, reply().getJSONObject("error").getInt("code"))
         assertEquals(3, sides.size)
+    }
+
+    @Test fun aSlowCapabilityHoldsNothingUp() {
+        val session = BridgeSession(backend, { it.run() }, { queued += it }, { scripts += it }, host)
+        fun call(id: String) = session.receive("""{"jsonrpc":"2.0","id":"$id","method":"cap.call","params":{"id":"$id"}}""")
+        call("pet.get")
+        assertEquals(0, scripts.size)
+        call("module.x")
+        call("app.x")
+        assertEquals(2, scripts.size)
+        assertFalse(scripts.any { it.contains("pet.get") })
+        queued.single().run()
+        assertTrue(scripts.last().contains("pet.get"))
     }
 
     @Test fun backendErrorCarriesItsCode() {
@@ -136,7 +149,7 @@ class BridgeSessionTest {
 
     /** A stuck endpoint occupies the worker; the page must still be able to close. */
     @Test fun closeDoesNotWaitForTheWorker() {
-        val stuck = BridgeSession(backend, { queued += it }, { scripts += it }, host)
+        val stuck = BridgeSession(backend, { queued += it }, { queued += it }, { scripts += it }, host)
         stuck.receive("""{"jsonrpc":"2.0","id":1,"method":"cap.call","params":{"id":"x"}}""")
         stuck.receive("""{"jsonrpc":"2.0","id":2,"method":"ui.close","params":{}}""")
         assertEquals(1, closed)
@@ -144,7 +157,7 @@ class BridgeSessionTest {
     }
 
     @Test fun aVibrationDoesNotWaitForTheWorker() {
-        val stuck = BridgeSession(backend, { queued += it }, { scripts += it }, host)
+        val stuck = BridgeSession(backend, { queued += it }, { queued += it }, { scripts += it }, host)
         stuck.receive("""{"jsonrpc":"2.0","method":"ui.haptic","params":{"toggle":true}}""")
         stuck.receive("""{"jsonrpc":"2.0","method":"ui.haptic","params":{}}""")
         assertEquals(listOf(true, false), haptics)
@@ -153,7 +166,7 @@ class BridgeSessionTest {
     }
 
     @Test fun nothingIsSentAfterClose() {
-        val late = BridgeSession(backend, { queued += it }, { scripts += it }, host)
+        val late = BridgeSession(backend, { queued += it }, { queued += it }, { scripts += it }, host)
         late.receive("""{"jsonrpc":"2.0","id":1,"method":"cap.list"}""")
         late.close()
         late.close()

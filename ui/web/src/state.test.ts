@@ -290,6 +290,21 @@ test("a template shows what it switched on", async () => {
   expect(current().enabled).toBe(true);
 });
 
+test("one raw request at a time", async () => {
+  await ready();
+  const request = { cmd: 7, inboxType: 1, body: "CAc=" };
+  const first = store.sendRequest(request);
+  await settle();
+  expect(store.get().sending).toBe(true);
+  expect(await store.sendRequest(request)).toBeNull();
+  expect(calls.map((c) => c.id)).toEqual(["protocol.im_send"]);
+  const sent = take("protocol.im_send");
+  expect(sent.input).toEqual(request);
+  sent.reject(new BridgeFailure("TIMEOUT", "no answer"));
+  expect(await first).toBe("TIMEOUT: no answer");
+  expect(store.get()).toMatchObject({ sending: false, notice: null });
+});
+
 const mcp = (patch = {}) => ({ enabled: false, running: false, error: null, port: 8722, lan: false, addresses: [], safeMode: false, damaged: false, destructive: [], tokens: [], ...patch });
 
 test("the MCP server is loaded when it is needed", async () => {

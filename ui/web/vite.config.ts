@@ -17,7 +17,7 @@ function mock(): Plugin {
       if (id !== "\0strings") return undefined;
       const read = (dir: string) => {
         const xml = readFileSync(new URL(`../../i18n/src/main/res/${dir}/strings.xml`, import.meta.url), "utf8");
-        const text = (s: string) => s.replace(/\\'/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+        const text = (s: string) => s.replace(/\\(['"])/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
         return Object.fromEntries([...xml.matchAll(/<string name="(\w+)"[^>]*>([^<]*)</g)].map((m) => [m[1], text(m[2]!)]));
       };
       const en = read("values");

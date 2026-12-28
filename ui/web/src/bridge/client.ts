@@ -8,7 +8,8 @@ export class BridgeFailure extends Error {
 }
 
 export interface Bridge {
-  call<M extends keyof Methods>(method: M, params: Methods[M][0]): Promise<Methods[M][1]>;
+  /** Fails after `timeoutMs`; the default suits what does not leave the phone. */
+  call<M extends keyof Methods>(method: M, params: Methods[M][0], timeoutMs?: number): Promise<Methods[M][1]>;
   /** Sends without waiting for an answer, which never comes. */
   tell(method: "ui.haptic", params: { toggle: boolean }): void;
   on(method: Notification, listener: (params: unknown) => void): () => void;
@@ -17,13 +18,13 @@ export interface Bridge {
 interface Pending { resolve(value: unknown): void; reject(error: BridgeFailure): void; timer: ReturnType<typeof setTimeout> }
 
 /** JSON-RPC 2.0 over `post`; the container hands every incoming message to `receive`. */
-export function createBridge(post: (json: string) => void, timeoutMs = 15000): Bridge & { receive(message: unknown): void } {
+export function createBridge(post: (json: string) => void, usualMs = 15000): Bridge & { receive(message: unknown): void } {
   const pending = new Map<number, Pending>();
   const listeners = new Map<string, Set<(params: unknown) => void>>();
   let nextId = 1;
 
   return {
-    call: (method, params) =>
+    call: (method, params, timeoutMs = usualMs) =>
       new Promise<never>((resolve, reject) => {
         const id = nextId++;
         const timer = setTimeout(() => {
@@ -71,7 +72,10 @@ export function createBridge(post: (json: string) => void, timeoutMs = 15000): B
   };
 }
 
-/** Calls a management endpoint. */
+/** A little longer than the capability itself may take, so that its own error arrives. */
+const SLOW: Partial<Record<keyof Endpoints, number>> = { "protocol.im_send": 35_000, "pet.get": 45_000 };
+
+/** Calls a management endpoint or a capability. */
 export function endpoint<E extends keyof Endpoints>(bridge: Bridge, id: E, input: Endpoints[E][0]): Promise<Endpoints[E][1]> {
-  return bridge.call("cap.call", { id, input }) as Promise<Endpoints[E][1]>;
+  return bridge.call("cap.call", { id, input }, SLOW[id]) as Promise<Endpoints[E][1]>;
 }

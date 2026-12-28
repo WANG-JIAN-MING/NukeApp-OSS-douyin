@@ -9,3 +9,5 @@
 .under { padding: 6px 16px 0; font-size: 12px; line-height: 17px; }
 .flags { display: flex; flex-wrap: wrap; margin: 0 0 -4px -6px; }
 .flags > * { margin: 4px 0 0 6px; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); grid-gap: 14px; gap: 14px; padding: 14px; }
+.form .nk-segments { margin-bottom: 8px; }

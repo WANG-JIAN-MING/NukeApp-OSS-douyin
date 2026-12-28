@@ -31,6 +31,8 @@ interface UiHost {
 class BridgeSession(
     private val backend: BridgeBackend,
     private val worker: Executor,
+    /** Runs capabilities, which may wait for Douyin's servers for long, one after another; everything else goes on meanwhile. */
+    private val slow: Executor,
     /** Evaluates a script in the page; called on any thread. */
     private val send: (script: String) -> Unit,
     private val host: UiHost,
@@ -44,20 +46,21 @@ class BridgeSession(
     /** One message from the page, on the WebView's bridge thread. */
     fun receive(json: String) {
         if (closed) return
-        if (atOnce(json)) return
-        try {
-            worker.execute {
-                try {
-                    if (!closed) handle(json)
-                } catch (t: Throwable) {
-                    // The worker belongs to the host's process: an escaped error would end it.
-                    if (t is VirtualMachineError && t !is StackOverflowError) throw t
-                    Log.e("bridge_failed", t)
-                }
+        if (!atOnce(json)) run(worker) { handle(json) }
+    }
+
+    private fun run(executor: Executor, work: () -> Unit) = try {
+        executor.execute {
+            try {
+                if (!closed) work()
+            } catch (t: Throwable) {
+                // The thread belongs to the host's process: an escaped error would end it.
+                if (t is VirtualMachineError && t !is StackOverflowError) throw t
+                Log.e("bridge_failed", t)
             }
-        } catch (_: RejectedExecutionException) {
-            // The worker was shut down together with the container.
         }
+    } catch (_: RejectedExecutionException) {
+        // The executor was shut down together with the container.
     }
 
     fun notify(method: String, params: JSONObject = JSONObject()) =
@@ -98,6 +101,10 @@ class BridgeSession(
         if (!validId || method == null || message.opt("jsonrpc") != "2.0") {
             return fail(if (validId) id ?: JSONObject.NULL else JSONObject.NULL, RpcError(INVALID_REQUEST, "Invalid request"))
         }
+        if (method == "cap.call" && isCapability(message.optJSONObject("params")?.opt("id"))) run(slow) { answer(id, method, message) } else answer(id, method, message)
+    }
+
+    private fun answer(id: Any?, method: String, message: JSONObject) {
         val result = try {
             dispatch(method, message)
         } catch (t: Throwable) {
@@ -164,6 +171,9 @@ class BridgeSession(
 
         /** These messages are short; longer ones are not parsed twice. */
         private const val AT_ONCE_LIMIT = 200
+
+        /** Management endpoints only touch what is on the device. */
+        private fun isCapability(id: Any?) = id is String && !id.startsWith("module.") && !id.startsWith("app.")
 
         /** Android's JSON parser accepts NaN and 1e999, which its writer then rejects. */
         fun isValidId(id: Any?): Boolean =
