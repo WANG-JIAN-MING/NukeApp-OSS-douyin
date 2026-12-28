@@ -18,6 +18,9 @@
 # native/guard/src/jni.rs exports the method under this name.
 -keep class io.github.nuke.oss.loader.SignatureGuard { native <methods>; }
 
+# libsilk_codec.so exports its functions under this name.
+-keep class me.yun.silk.SilkCodec { native <methods>; }
+
 # Stack traces can be read again with the build's mapping (docs/13 section 3); the names of the source files stay out.
 -keepattributes LineNumberTable,SourceFile
 -renamesourcefileattribute nk

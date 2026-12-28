@@ -15,6 +15,7 @@ import io.github.nuke.oss.feature.common.AddedViews
 import io.github.nuke.oss.feature.common.Looks
 import io.github.nuke.oss.feature.common.ScreenNode
 import io.github.nuke.oss.feature.common.VideoFacts
+import io.github.nuke.oss.feature.common.dateText
 import io.github.nuke.oss.feature.common.dp
 import io.github.nuke.oss.feature.common.retry
 import io.github.nuke.oss.feature.common.tree
@@ -25,8 +26,6 @@ import io.github.nuke.oss.query.defs.ProfileQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Requires
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.WeakHashMap
 
@@ -55,7 +54,7 @@ object CoverInfo : FeatureEntry {
         after(*bind.toTypedArray()) {
             val cover = receiver?.let { Members.fieldOrNull(it, "itemView") } as? View ?: return@after
             val video = VideoFacts(args[0] ?: return@after)
-            val time = video.createdAt?.takeIf { Item.TIME in config[items] }?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date(it * 1000)) }
+            val time = video.createdAt?.takeIf { Item.TIME in config[items] }?.let { dateText(it * 1000, "yyyy-MM-dd HH:mm:ss") }
             val counts = countsOf(video, config[items]).joinToString(" ") { (name, count) -> Strings.get(name, shortCount(count)) }
             post {
                 val version = (versions[cover] ?: 0) + 1

@@ -14,6 +14,7 @@ import io.github.nuke.oss.feature.api.stringOption
 import io.github.nuke.oss.feature.common.AddedViews
 import io.github.nuke.oss.feature.common.VideoFacts
 import io.github.nuke.oss.feature.common.clockText
+import io.github.nuke.oss.feature.common.dateText
 import io.github.nuke.oss.feature.common.dp
 import io.github.nuke.oss.feature.common.retry
 import io.github.nuke.oss.feature.common.watchFeed
@@ -27,10 +28,7 @@ import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.annotation.Requires
 import java.lang.ref.WeakReference
-import java.text.SimpleDateFormat
 import java.util.Collections
-import java.util.Date
-import java.util.Locale
 import java.util.WeakHashMap
 
 /** Adds a line below the text of a video, or shows Douyin's own one with the time and the place where that is hidden. */
@@ -102,13 +100,7 @@ object BottomInfo : FeatureEntry {
 
     internal fun render(video: VideoFacts, played: Long, template: String, format: String): String {
         val length = video.durationMs ?: 0
-        val published = video.createdAt?.let { Date(it * 1000) }?.let { date ->
-            try {
-                SimpleDateFormat(format, Locale.getDefault()).format(date)
-            } catch (_: IllegalArgumentException) {
-                SimpleDateFormat(FORMAT, Locale.getDefault()).format(date)
-            }
-        }
+        val published = video.createdAt?.let { dateText(it * 1000, format) }
         val values = mapOf(
             "published" to published.orEmpty(), "location" to video.place, "duration" to clockText(length), "played" to clockText(played),
             "remaining" to clockText((length - played).coerceAtLeast(0)),

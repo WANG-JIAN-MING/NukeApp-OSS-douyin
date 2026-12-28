@@ -20,3 +20,9 @@ internal fun FeatureScope.ask(title: Int, text: CharSequence, action: Int, onAct
             .setPositiveButton(Strings.get(action)) { _, _ -> post(action = onAction) }.create()
     }
 }
+
+/** Main thread. Shows [items] to choose one of; false when there is nothing to show them on. */
+internal fun FeatureScope.choose(title: Int, items: List<CharSequence>, onChoice: (Int) -> Unit): Boolean = ui.show {
+    dialogFor(it).setTitle(Strings.get(title)).setItems(items.toTypedArray()) { _, at -> post { onChoice(at) } }
+        .setNegativeButton(android.R.string.cancel, null).create()
+} != null

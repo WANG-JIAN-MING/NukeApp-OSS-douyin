@@ -1,5 +1,7 @@
 package io.github.nuke.oss.query.defs
 
+import io.github.nuke.oss.query.HostClass
+import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.runtime.annotation.QueryGroup
@@ -38,4 +40,49 @@ object ShareQueries {
             )
         }
     })
+
+    private const val PANEL = "com.ss.android.ugc.aweme.im.share.aweme.only.sharepanel"
+
+    /**
+     * What it takes to add an action of our own: the panel gets its rows of actions, the class of all actions starts one with
+     * its arguments, one action names the method for the text and another that for a tap, and a tool gets the video out of
+     * what is shared.
+     */
+    object ShowPanel : MethodQuery(version = 1, {
+        matcher {
+            declaredClass = "$PANEL.ui.SharePanelDialog"
+            returnType = "void"
+            paramTypes("java.util.List")
+            addInvoke {
+                declaredClass = "$PANEL.ui.ShareFunctionAdapter"
+                returnType = "void"
+                paramTypes("java.util.List")
+            }
+        }
+    })
+    object StartAction : HostMethod("$PANEL.core.IShareFunction", "void *(*)")
+    object ActionLabel : MethodQuery(version = 1, {
+        matcher {
+            declaredClass = "$PANEL.function.MoreShareFunction"
+            returnType = "java.lang.String"
+            paramCount = 0
+            usingEqStrings("更多分享") // i18n-ignore: the host's own text
+        }
+    })
+    object TapAction : MethodQuery(version = 1, {
+        matcher {
+            declaredClass = "$PANEL.function.CopyLinkFunction"
+            returnType = "boolean"
+            paramCount = 0
+            addInvoke {
+                declaredClass = "com.bytedance.timon_monitor_impl.method_tracer.MethodTracer"
+                name = "push"
+            }
+        }
+    })
+    object SharedThing : HostClass("com.ss.android.ugc.aweme.sharer.ui.SharePackage")
+    object ShareTool : HostMethod(
+        "com.ss.android.ugc.aweme.refactor.douyin.share.impl.ShareUtilImpl",
+        "static com.ss.android.ugc.aweme.refactor.douyin.share.impl.ShareUtilImpl *()",
+    )
 }

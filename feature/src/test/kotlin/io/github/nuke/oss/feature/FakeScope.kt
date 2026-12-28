@@ -49,6 +49,9 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
     /** Work for later with its delay in ms; [runPosted] runs it. */
     val posted = ArrayList<Pair<Long, () -> Unit>>()
 
+    /** Who wants to hear of Activities that come to the front or leave it. */
+    val fronts = ArrayList<(Activity, Boolean) -> Unit>()
+
     /** What Hook callbacks threw; the dispatcher keeps it from the caller. */
     val failures = ArrayList<Throwable>()
     private val listeners = ArrayList<Pair<Event<*>, (Any) -> Unit>>()
@@ -112,7 +115,7 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
         /** There are no resources here: only what the string is filled with. */
         override fun toast(id: Int, vararg args: Any) = toast(args.joinToString())
         override fun <D : Dialog> show(onDismiss: () -> Unit, create: (Activity) -> D): D? = null
-        override fun onActivity(change: (Activity, Boolean) -> Unit) = Unit
+        override fun onActivity(change: (Activity, Boolean) -> Unit) = Unit.also { fronts += change }
     }
     override val folder: File by lazy { Files.createTempDirectory("feature").toFile().apply { deleteOnExit() } }
     override val isClosed: Boolean = false

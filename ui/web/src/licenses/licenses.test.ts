@@ -27,13 +27,14 @@ test("the Android libraries of the version catalog are listed, or are not in the
   // Build plugins and test libraries, and the framework APIs, which are compiled against only.
   const outside = /^(com\.android\.tools|org\.jetbrains\.kotlin:kotlin-gradle|com\.google\.devtools\.ksp|junit:|org\.json:|de\.robv\.|io\.github\.libxposed)/;
   const modules = [...catalog.matchAll(/module = "(.+?)"/g)].map((m) => m[1]!).filter((module) => !outside.test(module));
-  expect(modules).toEqual(["org.luckypray:dexkit"]);
+  expect(modules.sort()).toEqual(["com.github.YunJavaPro:Silk-Codec-Android", "org.luckypray:dexkit"]);
+  expect(named("Silk-Codec-Android") && named("DexKit")).toBe(true);
 });
 
 test("every license has its whole text", () => {
   const starts: Record<Component["license"], RegExp> = {
     "MIT": /^Permission is hereby granted.*SOFTWARE\.$/s, "Apache-2.0": /^Apache License\nVersion 2\.0/, "LGPL-3.0": /^GNU LESSER.*GNU GENERAL PUBLIC LICENSE\nVersion 3.*END OF TERMS/s,
-    "Zlib": /^This software is provided 'as-is'/, "BSD-2-Clause": /^Redistribution/, "0BSD": /^Permission to use/, "Apache-2.0 WITH LLVM-exception": /^Apache License.*LLVM Exceptions/s,
+    "Zlib": /^This software is provided 'as-is'/, "BSD-2-Clause": /^Redistribution/, "0BSD": /^Permission to use/, "MIT-0": /^Permission is hereby granted.*SOFTWARE\.$/s, "BSD-3-Clause-Clear": /^Redistribution.*Skype.*PATENT/s, "Apache-2.0 WITH LLVM-exception": /^Apache License.*LLVM Exceptions/s,
   };
   for (const c of all) expect(licenseText(c), c.name).toMatch(starts[c.license]);
 });

@@ -15,6 +15,9 @@ dependencyResolutionManagement {
         maven("https://api.xposed.info/") {
             content { includeGroup("de.robv.android.xposed") }
         }
+        maven("https://jitpack.io") {
+            content { includeModule("com.github.YunJavaPro", "Silk-Codec-Android") }
+        }
     }
 }
 
