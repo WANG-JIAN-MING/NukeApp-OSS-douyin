@@ -17,6 +17,8 @@
 -keep class io.github.nuke.oss.backend.libxposed102.Libxposed102Backend$Hooker { *; }
 # native/guard/src/jni.rs exports the method under this name.
 -keep class io.github.nuke.oss.loader.SignatureGuard { native <methods>; }
+# So does native/risk/src/jni.rs.
+-keep class io.github.nuke.oss.assembly.DeviceCheck { native <methods>; }
 
 # libsilk_codec.so exports its functions under this name.
 -keep class me.yun.silk.SilkCodec { native <methods>; }

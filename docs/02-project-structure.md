@@ -68,9 +68,10 @@ NukeApp-OSS/
 │  │  ├─ src/{lib,abi,module,scope,payload,artifacts,jni,record,starts,sys}.rs
 │  │  └─ shim/                            CMakeLists.txt 与唯一的自有 C++ lsplant_shim.cpp
 │  ├─ guard/                              Rust crate nuke_guard：发布 APK 的签名校验 → libnuke_guard.so，也链接进 libnuke_zygisk.so
+│  ├─ risk/                               Rust crate nuke_risk：设备与进程检测 → libnuke_risk.so
 │  └─ third_party.lock.json               三方源码的 Git URL 与 revision
 └─ tools/                                 开发机脚本（Python），不进入 APK
-   ├─ build_native.py                     编译 libnuke_zygisk.so，导出重链接材料
+   ├─ build_native.py                     编译全部原生库，导出重链接材料
    ├─ check_commit_msg.py                 检查提交信息（.githooks 与 CI）
    └─ check_zygisk_installer.py           在临时目录模拟 Magisk 安装
 ```
@@ -156,6 +157,7 @@ KSP 只能看到当前模块的源码，所以分两段：
 | `ui/web` | `npm ci && npm run build`（Vite），由 `:ui:bundleWebUi` 调用 | `ui/build/generated/webui/assets/webui/index.html`，作为 `:ui` 的 assets 源目录；不提交到仓库 |
 | `native/zygisk` | `tools/build_native.py`（cargo 与 CMake），由 `:app:buildNative` 调用 | APK 条目 `zygisk/arm64-v8a` |
 | `native/guard` | 同上 | `lib/arm64-v8a/libnuke_guard.so`（只在发布版） |
+| `native/risk` | 同上 | `lib/arm64-v8a/libnuke_risk.so` |
 | `tools/` | 开发机上手动或在 CI 中执行 | 报告文件 |
 
 ## 6. 新增内容要改哪些文件

@@ -50,14 +50,12 @@ val nativeSources = isolated.rootProject.projectDirectory.let { root ->
 }
 val nativeScript = isolated.rootProject.projectDirectory.file("tools/build_native.py")
 val buildNative = tasks.register<BuildNativeTask>("buildNative") {
-    description = "Builds libnuke_zygisk.so and libnuke_guard.so with Rust, CMake and the NDK."
+    description = "Builds libnuke_zygisk.so, libnuke_guard.so and libnuke_risk.so with Rust, CMake and the NDK."
     script.set(nativeScript)
     sources.from(nativeSources)
-    // Without a key there is no release variant to say where this goes.
-    releaseJniDir.convention(layout.buildDirectory.dir("generated/native/release-jni"))
 }
 val testNative = tasks.register<TestNativeTask>("testNative") {
-    description = "Runs the tests and clippy of native/zygisk and native/guard."
+    description = "Runs the tests and clippy of native/zygisk, native/guard and native/risk."
     script.set(nativeScript)
     sources.from(nativeSources)
     marker.set(layout.buildDirectory.file("checks/native.txt"))
@@ -77,11 +75,14 @@ androidComponents {
             variant.sources.jniLibs?.addGeneratedSourceDirectory(buildNative, BuildNativeTask::releaseJniDir)
         } else {
             variant.sources.resources?.addGeneratedSourceDirectory(buildNative, BuildNativeTask::debugDir)
+            variant.sources.jniLibs?.addGeneratedSourceDirectory(buildNative, BuildNativeTask::debugJniDir)
         }
         // AGP names the folder after the task, so debug and release would share one: the last copy would end up in both APKs.
         buildNative.configure {
             debugDir.set(layout.buildDirectory.dir("generated/native/debug"))
             releaseDir.set(layout.buildDirectory.dir("generated/native/release"))
+            debugJniDir.set(layout.buildDirectory.dir("generated/native/debug-jni"))
+            releaseJniDir.set(layout.buildDirectory.dir("generated/native/release-jni"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(generate, GenerateEntryMetadataTask::assetsDir)
         variant.sources.resources?.addGeneratedSourceDirectory(generate, GenerateEntryMetadataTask::resourcesDir)

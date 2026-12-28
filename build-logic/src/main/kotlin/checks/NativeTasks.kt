@@ -54,8 +54,8 @@ abstract class ToolTask : DefaultTask() {
 
 /**
  * Builds libnuke_zygisk.so as the entry zygisk/arm64-v8a, once for debug and once with the signature check for release, and
- * libnuke_guard.so, which only release builds contain. libnuke_zygisk.so is no jniLib, because only the installer reads it: this way
- * the APK can compress it. AGP would drop a resource named .so.
+ * the libraries that Kotlin loads: libnuke_risk.so and, for release only, libnuke_guard.so. libnuke_zygisk.so is no jniLib,
+ * because only the installer reads it: this way the APK can compress it. AGP would drop a resource named .so.
  */
 abstract class BuildNativeTask : ToolTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -67,13 +67,15 @@ abstract class BuildNativeTask : ToolTask() {
 
     @get:OutputDirectory abstract val releaseDir: DirectoryProperty
 
+    @get:OutputDirectory abstract val debugJniDir: DirectoryProperty
+
     @get:OutputDirectory abstract val releaseJniDir: DirectoryProperty
 
     @TaskAction
     fun build() {
         val out = temporaryDir
         run("--out", out.path)
-        for ((name, target) in mapOf("debug" to debugDir, "release" to releaseDir, "release-jni" to releaseJniDir)) {
+        for ((name, target) in mapOf("debug" to debugDir, "release" to releaseDir, "debug-jni" to debugJniDir, "release-jni" to releaseJniDir)) {
             files.sync {
                 from(out.resolve(name))
                 into(target)

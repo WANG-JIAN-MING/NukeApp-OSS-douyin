@@ -44,7 +44,7 @@ function Sections({ open }: { open: Open }) {
   const waiting = features?.filter((f) => f.restartRequired).length ?? 0;
   return (
     <>
-      <Profile />
+      <Profile onAvatarClick={() => open("device")} />
       {q?.scan.state === "RUNNING" && (
         <Group>
           <Row title={t("web_queries")} subtitle={t("web_queries_running", q.scan.done, q.scan.total)} more={<Progress value={q.scan.done / Math.max(1, q.scan.total)} />} />
@@ -78,13 +78,14 @@ function Sections({ open }: { open: Open }) {
 }
 
 /** In place of a nick that Douyin does not know there is the app itself. */
-function Profile() {
+function Profile({ onAvatarClick }: { onAvatarClick(): void }) {
   const { state, store, t } = useApp();
   const { account, info } = state;
-  if (!account) return <ProfileCard name={t("app_name")} id={info.hostVersion ? `Douyin ${info.hostVersion}` : ""} />;
-  if (!account.uid) return <ProfileCard name={t("app_name")} id={t("web_account_none")} />;
+  const face = { onAvatarClick, avatarLabel: t("web_device") };
+  if (!account) return <ProfileCard {...face} name={t("app_name")} id={info.hostVersion ? `Douyin ${info.hostVersion}` : ""} />;
+  if (!account.uid) return <ProfileCard {...face} name={t("app_name")} id={t("web_account_none")} />;
   const uid = account.uid;
-  return <ProfileCard name={account.nick ?? t("app_name")} id={uid} avatar={account.avatar} onIdClick={() => store.notify(copy(uid) ? "web_copied" : "web_copy_failed")} />;
+  return <ProfileCard {...face} name={account.nick ?? t("app_name")} id={uid} avatar={account.avatar} onIdClick={() => store.notify(copy(uid) ? "web_copied" : "web_copy_failed")} />;
 }
 
 /** Only categories that have features. */

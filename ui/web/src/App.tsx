@@ -6,6 +6,7 @@ import { translator } from "./i18n/i18n";
 import { accentVars, installPress, LayerContext, Page, Pages, Wallpaper } from "./nukeui";
 import { About } from "./pages/About";
 import { Category } from "./pages/Category";
+import { Device } from "./pages/Device";
 import { Diagnostics } from "./pages/Diagnostics";
 import { Home } from "./pages/Home";
 import { Mcp } from "./pages/Mcp";
@@ -14,7 +15,7 @@ import { Standalone } from "./pages/Standalone";
 import { describe, Store } from "./state";
 import "./app.css";
 
-const PAGES: Record<string, (props: { back(): void }) => ReactNode> = { diagnostics: Diagnostics, mcp: Mcp, settings: Settings, about: About };
+const PAGES: Record<string, (props: { back(): void }) => ReactNode> = { device: Device, diagnostics: Diagnostics, mcp: Mcp, settings: Settings, about: About };
 
 function Shell() {
   const { state } = useApp();

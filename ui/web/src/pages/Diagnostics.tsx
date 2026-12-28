@@ -5,12 +5,17 @@ import { featureState, featureTitle } from "../components/Features";
 import { reasonText, TextDialog } from "../components/TextDialog";
 import { useApp } from "../context";
 import type { Translate } from "../i18n/i18n";
-import { Badge, Code, Dialog, Empty, Group, Mark, NavRow, Page, Pill, Progress, Row } from "../nukeui";
+import { Badge, Code, Dialog, Empty, Group, Mark, NavRow, type Open, Page, Pages, Pill, Progress, Row } from "../nukeui";
 import type { AppState } from "../state";
+import { Device } from "./Device";
 
 type Shown = { report: string } | { failure: FailureRecord } | { id: string; reasons: LockReason[] } | "clear" | null;
 
-export function Diagnostics({ back }: { back(): void }) {
+export const Diagnostics = ({ back }: { back(): void }) => (
+  <Pages home={(open) => <Main back={back} open={open} />}>{(_, close) => <Device back={close} />}</Pages>
+);
+
+function Main({ back, open }: { back(): void; open: Open }) {
   const { state, store, t } = useApp();
   const [shown, show] = useState<Shown>(null);
   useEffect(() => void store.refreshDiagnostics(), [store]);
@@ -27,6 +32,7 @@ export function Diagnostics({ back }: { back(): void }) {
       <Group title={t("web_actions")} lines={64}>
         <Rescan />
         <NavRow title={t("web_report")} subtitle={t("web_report_desc")} icon={<Badge icon="report" />} onClick={() => void report()} />
+        <NavRow title={t("web_device")} subtitle={t("web_device_desc")} icon={<Badge icon="system" />} onClick={() => open("device")} />
         {failures.length > 1 && <Row title={t("web_failures_clear_all")} icon={<Badge icon="bug" />} onClick={() => void store.clearFailures(null)} />}
         <Row title={t("web_clear_data")} subtitle={t("web_clear_data_desc")} icon={<Badge icon="trash" tone="danger" />} onClick={() => show("clear")} />
       </Group>

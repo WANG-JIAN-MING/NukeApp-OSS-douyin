@@ -70,23 +70,21 @@ export const Badge = ({ icon, tone = "accent" }: { icon: IconName; tone?: Tone }
   <span className="nk-lead" style={toned(tone)}><Icon name={icon} size={18} /></span>
 );
 
-/** The same for the state of something: a tick, "-" for waiting, "!" for broken. */
-export const Mark = ({ tone }: { tone: "success" | "warning" | "danger" }) => (
-  <span className="nk-lead" style={toned(tone)} aria-hidden="true">
-    {tone === "success" ? <Icon name="check" size={18} /> : tone === "warning" ? "-" : "!"}
-  </span>
-);
+const SIGNS: Record<Tone, ReactNode> = { success: <Icon name="check" size={18} />, accent: <Icon name="info" size={18} />, warning: "-", danger: "!", "text-2": "?" };
+
+/** The same for the state of something: a tick, "-" for waiting or worth a look, "!" for broken, "?" for not known. */
+export const Mark = ({ tone }: { tone: Tone }) => <span className="nk-lead" style={toned(tone)} aria-hidden="true">{SIGNS[tone]}</span>;
 
 export const Pill = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className="nk-pill" style={toned(tone)}>{children}</span>;
 
 export const Code = ({ children }: { children: ReactNode }) => <span className="nk-code">{children}</span>;
 
 /** The headline of a screen. */
-export function StatusCard({ title, subtitle, icon, tone, onClick }: {
-  title: string; subtitle?: string; icon: IconName; tone: Tone; onClick(): void;
+export function StatusCard({ title, subtitle, icon, tone, disabled, onClick }: {
+  title: string; subtitle?: string; icon: IconName; tone: Tone; disabled?: boolean; onClick(): void;
 }) {
   return (
-    <button type="button" className="nk-status" data-press style={toned(tone)} onClick={onClick}>
+    <button type="button" className="nk-status" data-press style={toned(tone)} disabled={disabled} onClick={onClick}>
       <i><Icon name={icon} /></i>
       <span className="nk-text"><b>{title}</b>{subtitle && <span>{subtitle}</span>}</span>
       <span className="nk-tail"><Chevron /></span>
@@ -95,10 +93,14 @@ export function StatusCard({ title, subtitle, icon, tone, onClick }: {
 }
 
 /** Who is logged in. The avatar covers a person icon, which stays if there is none. A tap on the number is for copying it. */
-export function ProfileCard({ name, id, avatar, onIdClick }: { name: string; id: string; avatar?: string | null; onIdClick?(): void }) {
+export function ProfileCard({ name, id, avatar, avatarLabel, onAvatarClick, onIdClick }: {
+  name: string; id: string; avatar?: string | null; avatarLabel: string; onAvatarClick(): void; onIdClick?(): void;
+}) {
   return (
     <div className="nk-profile">
-      <i><Icon name="user" />{avatar && <img src={avatar} alt="" />}</i>
+      <button type="button" className="nk-face" data-press aria-label={avatarLabel} onClick={onAvatarClick}>
+        <Icon name="user" />{avatar && <img src={avatar} alt="" />}
+      </button>
       <span className="nk-text">
         <b>{name}</b>
         {onIdClick ? <button type="button" data-press onClick={onIdClick}>{id}</button> : <span>{id}</span>}

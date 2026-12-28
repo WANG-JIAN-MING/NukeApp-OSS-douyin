@@ -134,6 +134,15 @@ export interface Account { uid: string | null; nick: string | null; avatar: stri
 /** A friend or a group, by the id of the conversation. */
 export interface PeerEntry { id: string; name: string; group: boolean; /** 0 without a streak. */ streakDays: number }
 
+export type DeviceLevel = "ALERT" | "WARN" | "INFO" | "UNKNOWN" | "OK";
+export type FlagKind = "HARD" | "WEAK" | "ENV" | "NOTE";
+/** What the check of the device and the process found (DeviceCheck.kt), the worst first. Details are in English. */
+export interface DeviceReport {
+  verdict: "TRUSTED" | "CAUTION" | "ALERT" | "UNKNOWN";
+  checks: { id: string; level: DeviceLevel; detail: string }[];
+  flags: { name: string; kind: FlagKind; tripped: boolean }[];
+}
+
 export type Scope = "READ" | "WRITE" | "DESTRUCTIVE" | "ADMIN";
 export interface Peer { type: "FRIEND" | "GROUP" | "TEMP"; id: string }
 export interface TokenSpec {
@@ -164,6 +173,7 @@ export interface Endpoints {
   "module.info.get": [Empty, ModuleInfo];
   "module.account.get": [Empty, Account];
   "module.peers.list": [Empty, { peers: PeerEntry[] }];
+  "module.device.check": [Empty, DeviceReport];
   "module.features.list": [Empty, { features: Feature[] }];
   "module.features.records": [{ id: string }, { records: HistoryEntry[] }];
   "module.features.set": [{ id: string; enabled: boolean }, Feature];

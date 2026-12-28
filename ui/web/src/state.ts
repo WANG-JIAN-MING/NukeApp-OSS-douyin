@@ -1,5 +1,5 @@
 import { type Bridge, BridgeFailure, endpoint } from "./bridge/client";
-import type { Account, Capability, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
+import type { Account, Capability, DeviceReport, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
 import type { StringKey } from "./i18n/keys.gen";
 
 export interface Notice { kind: "info" | "error"; key: StringKey; detail?: string }
@@ -256,6 +256,15 @@ export class Store {
     let text: string | null = null;
     await this.attempt(async () => { text = JSON.stringify(await endpoint(this.bridge, "module.diagnostics.report", {}), null, 2); });
     return text;
+  }
+
+  /** What was found, or why nothing was. */
+  async checkDevice(): Promise<DeviceReport | string> {
+    try {
+      return await endpoint(this.bridge, "module.device.check", {});
+    } catch (e) {
+      return describe(e);
+    }
   }
 
   async openHost(): Promise<void> {

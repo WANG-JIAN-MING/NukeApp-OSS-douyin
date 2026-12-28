@@ -3,7 +3,7 @@ import { mount } from "../App";
 import { BridgeFailure, type Bridge } from "../bridge/client";
 import type { Diagnostics, Endpoints, Feature, FeatureOption, Json, LockReason, McpState, Queries, Settings } from "../bridge/protocol";
 
-// A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, and
+// A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, alert, caution, and
 // open=<text>|<text>…, which clicks the topmost button with each text in turn; accent=rrggbb, and picture with blur, dim, card
 // and cardblur for the look.
 const query = new URLSearchParams(location.search);
@@ -81,6 +81,24 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
     if (query.has("empty")) throw new BridgeFailure("NOT_READY", "The IM SDK is not logged in");
     return { peers: [{ id: "0:1:1:2", name: "Alice", group: false, streakDays: 12 }, { id: "0:1:1:3", name: "Bob", group: false, streakDays: 0 }, { id: "7001", name: "Family", group: true, streakDays: 0 }] };
   },
+  "module.device.check": () => {
+    if (query.has("damaged")) throw new BridgeFailure("INTERNAL", "java.lang.UnsatisfiedLinkError: dlopen failed: library \"libnuke_risk.so\" not found");
+    const bad = query.has("alert");
+    return {
+      verdict: bad ? "ALERT" : query.has("caution") ? "CAUTION" : "TRUSTED",
+      checks: [
+        ...(bad ? [{ id: "frida", level: "ALERT" as const, detail: "Frida seen in the memory map, Frida seen in the thread names" }] : []),
+        ...(query.has("caution") ? [{ id: "mounts", level: "WARN" as const, detail: "a system partition is an overlay" }] : []),
+        { id: "maps_tools", level: "INFO", detail: "Xposed family, Magisk" }, { id: "bootloader", level: "INFO", detail: "bootloader is unlocked" },
+        { id: "signature_path", level: "UNKNOWN", detail: "module library not loaded, libc matches" },
+        { id: "debugger", level: "OK", detail: "no tracer attached" }, { id: "selinux", level: "OK", detail: "enforcing" },
+      ],
+      flags: [
+        ...(bad ? [{ name: "FRIDA", kind: "HARD" as const, tripped: true }, { name: "HOOK_SURFACE", kind: "WEAK" as const, tripped: true }] : []),
+        { name: "XPOSED", kind: "ENV", tripped: false }, { name: "MAGISK", kind: "ENV", tripped: false }, { name: "BOOT_UNLOCKED", kind: "ENV", tripped: false },
+      ],
+    };
+  },
   "module.features.list": () => ({ features }),
   "module.features.records": () => ({ records: [
     { id: 3, time: Date.now(), title: "Alice", outcome: "DONE", detail: "Apple" },
@@ -154,7 +172,7 @@ const bridge = {
         mode: query.has("standalone") ? "standalone" : "host", language: settings.language, strings: strings[settings.language === "system" ? "zh-Hans" : settings.language],
         theme: query.get("theme") ?? "light", insets: { top: 24, bottom: 16 },
         info: { version: "0.1.0", buildId: "0.1.0+1-2cab10d", buildType: "mock", loader: "ZYGISK", framework: "Zygisk/LSPlant", frameworkApi: 0, hostVersion: "39.8.0",
-          zygiskRecord: "pre_ok\nclassloader_ok\nnatives_registered\nartifacts_written\nbootstrap_returned" },
+          zygiskRecord: "pre_ok\nartifacts_written\nclassloader_ok\nnatives_registered\nbootstrap_returned" },
       };
     }
     if (method === "ui.pickPicture") notify("ui.picturePicked", { data: picture });

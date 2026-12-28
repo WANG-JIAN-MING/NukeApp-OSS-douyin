@@ -1,5 +1,5 @@
 # Links the Rust library, the shim and the locked C++ libraries into libnuke_zygisk.so. Run by tools/build_native.py, which
-# also names RUST_DEBUG_LIBRARY, the same without the signature check, and GUARD_LIBRARY (native/guard).
+# also names RUST_DEBUG_LIBRARY, the same without the signature check, GUARD_LIBRARY (native/guard) and RISK_LIBRARY (native/risk).
 cmake_minimum_required(VERSION 3.28)
 project(nuke_zygisk LANGUAGES C CXX ASM)
 
@@ -50,13 +50,21 @@ if (DEFINED RUST_DEBUG_LIBRARY)
     set_target_properties(nuke_zygisk_debug PROPERTIES OUTPUT_NAME nuke_zygisk LIBRARY_OUTPUT_DIRECTORY debug)
 endif ()
 
+# A library that is Rust only and exports one function. Rust's prebuilt alloc names two functions for unwinding, which never
+# happens; without these the linker would add libunwind, larger than the rest.
+function (add_rust target rust_library entry)
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/${target}.c"
+            "void rust_eh_personality(void) { __builtin_trap(); }\nvoid _Unwind_Resume(void) { __builtin_trap(); }\n")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/${target}.map" "{ global: ${entry}; local: *; };")
+    add_library(${target} SHARED "${CMAKE_CURRENT_BINARY_DIR}/${target}.c")
+    target_link_libraries(${target} PRIVATE "${rust_library}" ${ARGN})
+    target_link_options(${target} PRIVATE -Wl,-u,${entry} ${link_options}
+            "-Wl,--version-script=${CMAKE_CURRENT_BINARY_DIR}/${target}.map")
+endfunction ()
+
 if (DEFINED GUARD_LIBRARY)
-    # All of its code is Rust, but a library needs a source file.
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/guard.c" "")
-    set(guard_entry Java_io_github_nuke_oss_loader_SignatureGuard_verify)
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/guard.map" "{ global: ${guard_entry}; local: *; };")
-    add_library(nuke_guard SHARED "${CMAKE_CURRENT_BINARY_DIR}/guard.c")
-    target_link_libraries(nuke_guard PRIVATE "${GUARD_LIBRARY}" z)
-    target_link_options(nuke_guard PRIVATE -Wl,-u,${guard_entry} ${link_options}
-            "-Wl,--version-script=${CMAKE_CURRENT_BINARY_DIR}/guard.map")
+    add_rust(nuke_guard "${GUARD_LIBRARY}" Java_io_github_nuke_oss_loader_SignatureGuard_verify z)
+endif ()
+if (DEFINED RISK_LIBRARY)
+    add_rust(nuke_risk "${RISK_LIBRARY}" Java_io_github_nuke_oss_assembly_DeviceCheck_scan)
 endif ()

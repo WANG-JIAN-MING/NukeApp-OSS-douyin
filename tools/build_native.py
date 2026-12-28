@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds libnuke_zygisk.so (docs/04 section 7.4) and libnuke_guard.so (section 9), or tests their Rust parts with --test.
+"""Builds libnuke_zygisk.so (docs/04 section 7.4), libnuke_guard.so (section 9) and libnuke_risk.so (docs/11 section 8), or
+tests their Rust parts with --test.
 
 The SDK comes from sdk.dir in local.properties or ANDROID_HOME, and needs the NDK and CMake that
 native/third_party.lock.json names. Cargo comes from cargo.dir in local.properties, PATH or ~/.cargo/bin.
@@ -18,6 +19,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 CRATE = ROOT / "native/zygisk"
 GUARD = ROOT / "native/guard"
+RISK = ROOT / "native/risk"
 WORK = ROOT / "build/native"
 DEPS = WORK / "deps"
 TARGET = "aarch64-linux-android"
@@ -25,11 +27,18 @@ ABI = "arm64-v8a"
 API = 27
 LIBRARY = "libnuke_zygisk.so"
 GUARD_LIBRARY = "libnuke_guard.so"
-GUARD_ENTRY = "Java_io_github_nuke_oss_loader_SignatureGuard_verify"
+RISK_LIBRARY = "libnuke_risk.so"
+# The one function that each library exports; shim/CMakeLists.txt names them, too.
+ENTRIES = {
+    LIBRARY: "zygisk_module_entry",
+    GUARD_LIBRARY: "Java_io_github_nuke_oss_loader_SignatureGuard_verify",
+    RISK_LIBRARY: "Java_io_github_nuke_oss_assembly_DeviceCheck_scan",
+}
 SYSTEM_LIBRARIES = {"libc.so", "libdl.so", "liblog.so", "libm.so", "libz.so"}
 RUST_LIBRARY = "libnuke_zygisk_rust.a"
 RUST_DEBUG_LIBRARY = "libnuke_zygisk_rust_debug.a"
 RUST_GUARD_LIBRARY = "libnuke_guard_rust.a"
+RUST_RISK_LIBRARY = "libnuke_risk_rust.a"
 
 
 def run(*command, **options):
@@ -117,18 +126,19 @@ def build(lock, local, offline):
     debug = rust(CRATE, RUST_DEBUG_LIBRARY, "build")
     release = rust(CRATE, RUST_LIBRARY, "build", "--features", "verify")
     guard = rust(GUARD, RUST_GUARD_LIBRARY, "rustc", "--features", "jni", "--crate-type", "staticlib")
+    risk = rust(RISK, RUST_RISK_LIBRARY, "rustc", "--features", "jni", "--crate-type", "staticlib")
 
     output = WORK / ABI
     run(cmake, "-S", CRATE / "shim", "-B", output, "-G", "Ninja", f"-DCMAKE_MAKE_PROGRAM={ninja}",
         f"-DCMAKE_TOOLCHAIN_FILE={toolchain}", f"-DANDROID_ABI={ABI}", f"-DANDROID_PLATFORM=android-{API}",
         "-DANDROID_STL=c++_static", "-DCMAKE_BUILD_TYPE=MinSizeRel", f"-DDEPS_DIR={DEPS}", f"-DRUST_LIBRARY={release}",
-        f"-DRUST_DEBUG_LIBRARY={debug}", f"-DGUARD_LIBRARY={guard}")
-    run(cmake, "--build", output, "--target", "nuke_zygisk", "nuke_zygisk_debug", "nuke_guard")
+        f"-DRUST_DEBUG_LIBRARY={debug}", f"-DGUARD_LIBRARY={guard}", f"-DRISK_LIBRARY={risk}")
+    run(cmake, "--build", output, "--target", "nuke_zygisk", "nuke_zygisk_debug", "nuke_guard", "nuke_risk")
     # By their places in the folders that --out names.
     libraries = {f"release/zygisk/{ABI}": output / LIBRARY, f"debug/zygisk/{ABI}": output / "debug" / LIBRARY,
-                 f"release-jni/{ABI}/{GUARD_LIBRARY}": output / GUARD_LIBRARY}
-    problems = [f"{library}: {it}" for library in libraries.values()
-                for it in check(readelf, library, GUARD_ENTRY if library.name == GUARD_LIBRARY else "zygisk_module_entry")]
+                 f"release-jni/{ABI}/{GUARD_LIBRARY}": output / GUARD_LIBRARY,
+                 **{f"{it}-jni/{ABI}/{RISK_LIBRARY}": output / RISK_LIBRARY for it in ("debug", "release")}}
+    problems = [f"{library}: {it}" for library in libraries.values() for it in check(readelf, library, ENTRIES[library.name])]
     if problems:
         sys.exit("\n".join(problems))
     return libraries
@@ -185,7 +195,7 @@ def unguarded(apk):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--out", type=Path, help="copy the libraries to OUT/release, OUT/debug and OUT/release-jni")
+    parser.add_argument("--out", type=Path, help="copy the libraries to OUT/{debug,release} and OUT/{debug,release}-jni")
     parser.add_argument("--offline", action="store_true", help="download nothing")
     parser.add_argument("--export-relink", type=Path, metavar="DIR", help="write what linking again needs to DIR")
     parser.add_argument("--test", action="store_true", help="run the tests and clippy instead")
@@ -194,8 +204,8 @@ def main():
     lock = json.loads((ROOT / "native/third_party.lock.json").read_text())
     local = properties(ROOT / "local.properties")
     if arguments.test:
-        print(cargo(GUARD, local, "test", "--locked", "--quiet"), cargo(CRATE, local, "test", "--locked", "--quiet", "--features", "verify"))
-        for crate, features in ((CRATE, []), (CRATE, ["--features", "verify"]), (GUARD, ["--features", "jni"])):
+        print(*(cargo(it, local, "test", "--locked", "--quiet") for it in (GUARD, RISK)), cargo(CRATE, local, "test", "--locked", "--quiet", "--features", "verify"))
+        for crate, features in ((CRATE, []), (CRATE, ["--features", "verify"]), (GUARD, ["--features", "jni"]), (RISK, ["--features", "jni"])):
             cargo(crate, local, "clippy", "--locked", "--release", "--target", TARGET, *features, "--", "-D", "warnings")
         return
     if arguments.check_apk:

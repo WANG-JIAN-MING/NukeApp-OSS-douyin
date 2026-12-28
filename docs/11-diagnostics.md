@@ -121,3 +121,33 @@ bootstrap_returned | bootstrap_failed:<原因> | skipped:crashed starts
 - 统一经 `:core:runtime` 的 `Log` 接口，标签为 `NukeApp-OSS/<子系统>`。
 - 发布构建经 R8 `-assumenosideeffects` 去掉 verbose 与 debug 级别日志。
 - 日志使用英文；不打印消息内容、协议包体、令牌与完整的用户 ID。
+
+## 8. 设备检测
+
+点主页的头像，或从诊断页进入。它由用户打开页面时运行一次，只读地看这台设备和抖音主进程，结果只显示在页面上：不保存，不进诊断报告，不发送，也不影响任何功能。端点 `module.device.check` 只给页面，不给 MCP。
+
+`native/risk`（Rust，`no_std`）编成 `libnuke_risk.so`，打开页面时才加载。它按固定顺序跑 17 项检测，每项给出级别与一句英文说明：
+
+| 检测 | 看什么 |
+|---|---|
+| `debugger` | `/proc/self/status` 的 `TracerPid` |
+| `injection` | 环境变量 `LD_PRELOAD`、`LD_AUDIT` |
+| `frida` | 内存映射、线程名、打开的文件里的 Frida 痕迹 |
+| `descriptors` | 调试服务器或内存转储的文件描述符 |
+| `signature_path` | 签名校验库（`libnuke_guard.so`）与 libc 的可执行代码是否和文件一致 |
+| `maps_tools` | 内存映射里有名字的工具：Xposed 系、Riru/Zygisk、Magisk、KernelSU/APatch、其它 Hook 库、ARM 转译层 |
+| `maps_memory` | 可写又可执行的映射、来自 memfd 或已删除文件的代码（JIT 的不算）、位置异常的签名校验库 |
+| `network` | Frida 默认端口与 socket、环境变量里的代理 |
+| `root` | 常见位置的 `su` |
+| `bootloader` | 解锁状态、验证启动、dm-verity |
+| `selinux`、`selinux_policy` | 是否强制；策略计数器是否和正常启动一致 |
+| `kernel_exposure` | 内核符号地址、`/proc/kcore` 是否可读 |
+| `mounts` | Root 工具的挂载、系统分区是 overlay 或可写 |
+| `build` | 可调试构建、`ro.secure`、test-keys |
+| `emulator` | 模拟器、转译层，以及四项结构探针是否全部失败 |
+| `adbd` | 调试桥是否在运行 |
+
+- **级别**：`ok`；`info`，常见于本模块的用户（Root、解锁），只提示；`warn`，系统的某项保护被削弱；`alert`，进程里有调试器、注入或插桩工具，或代码被改过；`unknown`，读不到，不等于没问题。
+- **标志位与绊线**：每项检测会置位相关的标志，共 29 个，分硬证据、弱证据、设备状态、备注四类。硬证据自己就触发绊线，弱证据与 `KERNEL_TAMPER` 只在有硬证据时一起计入。所以只是 Root 过的手机不会触发。
+- **结论**：有 `alert` 或绊线触发为"发现了调试器、注入或插桩工具"；否则有 `warn` 为"某项保护被削弱"；全部读不到为"没能检测"；其余为"没有发现问题"。
+- **局限**：能 Hook libc 或系统的工具可以让读数失真；Root 管理器会对应用隐藏 `su`；`selinux_policy` 与结构探针是经验值。调试版与 Zygisk 方式没有加载 `libnuke_guard.so`，`signature_path` 显示未知。
