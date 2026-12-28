@@ -22,12 +22,16 @@ const take = (id: string) => {
   return calls.splice(i, 1)[0]!;
 };
 
+let pick: () => Promise<null>;
+
 beforeEach(async () => {
+  pick = async () => null;
   calls = []; told = []; listeners = {}; closed = 0;
   init = async () => ({ mode: "host", info: { buildId: "b" }, language: "system", strings: { app_name: "A" }, theme: "dark", insets: { top: 5 } });
   const bridge = {
     call: (method: string, params: { id: string; input: unknown }) => {
       if (method === "ui.init") return init();
+      if (method === "ui.pickPicture") return pick();
       if (method === "ui.close") { closed++; return Promise.resolve(null); }
       return new Promise((resolve, reject) => calls.push({ id: params.id, input: params.input, resolve, reject }));
     },
@@ -293,6 +297,21 @@ test("a rescan is requested once and followed by events", async () => {
   take("module.queries.rescan").resolve({});
   await settle();
   expect(store.get().notice).toBeNull();
+});
+
+test("a picture is waited for", async () => {
+  await ready();
+  const picked = store.pickPicture(512);
+  listeners["ui.picturePicked"]!({ data: "data:image/png,x" });
+  expect(await picked).toBe("data:image/png,x");
+  const none = store.pickPicture(512);
+  listeners["ui.picturePicked"]!({});
+  expect(await none).toBeNull();
+  const broken = store.pickPicture(512);
+  listeners["ui.picturePicked"]!({ error: "no picture" });
+  await expect(broken).rejects.toThrow("no picture");
+  pick = () => Promise.reject(new BridgeFailure("TIMEOUT", "late"));
+  await expect(store.pickPicture(512)).rejects.toThrow("late");
 });
 
 test("foods come from the first friend with a pet", async () => {

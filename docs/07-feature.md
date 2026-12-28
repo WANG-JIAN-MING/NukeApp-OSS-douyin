@@ -123,6 +123,7 @@ override fun FeatureScope.install() {
 | 字符串列表 | `stringListOption(maxItems)` | 列表编辑 |
 | 会话列表 | `peerListOption(groups, maxItems)` | 好友与群聊选择 |
 | 每个会话一个数字 | `peerNumbersOption(range, groups, maxItems)`，类型为 `Map<String, Int>`；键 `*` 代表其余会话，存储为 `会话ID=数字` 的列表 | 好友与群聊，每行一个数字框 |
+| 好友分组 | `peerGroupsOption(maxItems, maxPeers)`，类型为 `List<PeerGroup>`；存储为 `{name, peers, picture}` 的列表，名称不能重复，`picture` 是不超过 32 KiB 的 `data:` 图片或空 | 分组列表，每组可改名称、头像和好友 |
 
 - 选项键取属性名（转成小写下划线），所以属性名发布后不改。
 - 枚举选项（单选与多选）必须使用 Kotlin 枚举类型，KSP 才能在编译期列出全部取值，生成 `option_<功能ID>_<选项键>_<取值>` 这类键并交给 `checkStrings` 检查。

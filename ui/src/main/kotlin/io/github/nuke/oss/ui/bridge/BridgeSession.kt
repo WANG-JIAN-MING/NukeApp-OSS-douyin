@@ -17,6 +17,9 @@ interface UiHost {
     /** Shows the string [key]. */
     fun toast(key: String)
 
+    /** Lets the user choose a picture, at most [side] pixels wide and high; ui.picturePicked tells which. */
+    fun pickPicture(side: Int)
+
     /** Theme and window insets, merged into the ui.init result. */
     fun environment(): JSONObject
 }
@@ -112,6 +115,10 @@ class BridgeSession(
                 environment.keys().forEach { result.put(it, environment.get(it)) }
             }
             "ui.toast" -> JSONObject.NULL.also { host.toast(params.string("key")) }
+            "ui.pickPicture" -> JSONObject.NULL.also {
+                val side = params.opt("side") as? Int ?: throw RpcError(INVALID_PARAMS, "side must be a number")
+                host.pickPicture(side.coerceIn(1, MAX_PICTURE_SIDE))
+            }
             "cap.list" -> backend.list()
             "cap.call" -> {
                 val input = params.opt("input") ?: JSONObject()
@@ -147,6 +154,9 @@ class BridgeSession(
         private const val METHOD_NOT_FOUND = -32601
         private const val INVALID_PARAMS = -32602
         private const val SERVER_ERROR = -32000
+
+        /** Larger ones take long to cross the bridge as text. */
+        private const val MAX_PICTURE_SIDE = 2048
 
         /** These messages are short; longer ones are not parsed twice. */
         private const val AT_ONCE_LIMIT = 200

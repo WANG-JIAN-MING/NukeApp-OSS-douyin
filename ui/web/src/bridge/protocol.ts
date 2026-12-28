@@ -43,7 +43,11 @@ export type FeatureOption =
   /** Ids of conversations; `groups` allows more than friends. */
   | (OptionBase<"peer_list", string[]> & { groups: boolean; maxItems: number })
   /** Entries are "id=number"; the id "*" stands for every other conversation. */
-  | (OptionBase<"peer_numbers", string[]> & { groups: boolean; maxItems: number; min: number; max: number });
+  | (OptionBase<"peer_numbers", string[]> & { groups: boolean; maxItems: number; min: number; max: number })
+  | (OptionBase<"peer_groups", PeerGroup[]> & { maxItems: number; maxPeers: number });
+
+/** Friends under a name, by the ids of the conversations. The picture is a data URL or empty. */
+export type PeerGroup = { name: string; peers: string[]; picture: string };
 
 export interface Feature {
   id: string;
@@ -175,8 +179,10 @@ export interface Methods {
   "ui.init": [Empty, InitResult];
   "ui.close": [Empty, null];
   "ui.toast": [{ key: string }, null];
+  /** ui.picturePicked has the answer: `data` is a data URL, and nothing is there when the user chose nothing. */
+  "ui.pickPicture": [{ side: number }, null];
   "cap.list": [Empty, { id: string; effect: "READ" | "WRITE" }[]];
   "cap.call": [{ id: string; input: unknown }, unknown];
 }
 
-export type Notification = "ui.back" | "ui.themeChanged" | "ui.insetsChanged" | "i18n.changed" | "config.changed" | "queries.changed";
+export type Notification = "ui.back" | "ui.picturePicked" | "ui.themeChanged" | "ui.insetsChanged" | "i18n.changed" | "config.changed" | "queries.changed";

@@ -9,6 +9,7 @@ import android.view.ViewGroup
 internal class SettingsDialog(
     private val activity: Activity,
     private val environment: UiEnvironment,
+    private val pictures: PicturePicker,
     private val onClosed: () -> Unit,
 ) : Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar), AutoCloseable {
     private var page: SettingsPage? = null
@@ -17,7 +18,7 @@ internal class SettingsDialog(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val assets = checkNotNull(environment.resources()) { "Module resources are unavailable" }.assets
-        val created = SettingsPage(activity, environment.backend, assets, environment.debuggable, "host", window!!, ::dismiss)
+        val created = SettingsPage(activity, environment.backend, assets, environment.debuggable, "host", window!!, pictures, ::dismiss)
         page = created
         setContentView(created.view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }

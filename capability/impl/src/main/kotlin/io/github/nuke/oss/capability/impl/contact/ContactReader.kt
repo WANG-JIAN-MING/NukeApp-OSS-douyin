@@ -1,5 +1,6 @@
 package io.github.nuke.oss.capability.impl.contact
 
+import io.github.nuke.oss.host.im.FriendUsers
 import io.github.nuke.oss.host.reflect.Members
 import io.github.nuke.oss.host.service.ImageUrls
 import io.github.nuke.oss.query.QueryResults
@@ -15,15 +16,10 @@ internal class ContactReader(private val queries: QueryResults) {
 
     /** Null while the contacts are not loaded. */
     fun friends(): List<HostFriend>? {
-        val find = queries.method(ContactQueries.Friends)
-        val im = invoke(queries.method(ContactQueries.ImService)) ?: return null
-        // Declared twice with different types; one of the two is a stand-in that knows no friends.
-        val service = im.javaClass.methods.filter { it.name == "getContactService" && it.parameterCount == 0 }
-            .firstNotNullOfOrNull { method -> invoke(method, im)?.takeIf(find.declaringClass::isInstance) } ?: return null
-        val users = invoke(find, service, "nuke") as? List<*> ?: return null
+        val users = FriendUsers(queries.method(ContactQueries.ImService), queries.method(ContactQueries.Friends)).all() ?: return null
         val streak = streakReader()
-        return copy(users).mapNotNull { user ->
-            val uid = user?.let { Members.call(it, "getUid") as? String }?.takeIf { (it.toLongOrNull() ?: 0) > 0 } ?: return@mapNotNull null
+        return users.mapNotNull { user ->
+            val uid = FriendUsers.uidOf(user) ?: return@mapNotNull null
             val conversation = (invoke(queries.method(ContactQueries.SingleConversationId), null, uid) as? String)?.ifBlank { null } ?: return@mapNotNull null
             val names = NAMES.mapNotNull { (Members.callOrNull(user, it) as? String)?.ifBlank { null } }
             val nickname = (Members.callOrNull(user, "getNickname") as? String).orEmpty()

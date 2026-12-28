@@ -41,6 +41,7 @@ object ShareQueries {
         }
     })
 
+    private const val THING = "com.ss.android.ugc.aweme.sharer.ui.SharePackage"
     private const val PANEL = "com.ss.android.ugc.aweme.im.share.aweme.only.sharepanel"
 
     /**
@@ -80,9 +81,26 @@ object ShareQueries {
             }
         }
     })
-    object SharedThing : HostClass("com.ss.android.ugc.aweme.sharer.ui.SharePackage")
+    object SharedThing : HostClass(THING)
     object ShareTool : HostMethod(
         "com.ss.android.ugc.aweme.refactor.douyin.share.impl.ShareUtilImpl",
         "static com.ss.android.ugc.aweme.refactor.douyin.share.impl.ShareUtilImpl *()",
     )
+
+    /** Makes the list of friends in the share panel, for what its argument holds. */
+    object NewFriendList : MethodQuery(version = 1, { matcher { name = "<init>"; paramCount = 1; usingEqStrings("internalLoadAllContacts from ") } })
+
+    /** Shares with friends, given as Douyin's own objects, and tells the third argument how that went. */
+    object ShareWith : HostMethod(
+        "com.ss.android.ugc.aweme.im.service.service.IImShareService",
+        "void shareWithCallBack($THING, java.util.List, com.ss.android.ugc.aweme.im.service.share.callback.IImShareCallback, com.ss.android.ugc.aweme.sharer.ui.ITipParams)",
+    )
+
+    private const val LIST = "androidx.recyclerview.widget.RecyclerView"
+
+    /** The list view, and what it takes to draw into it and to hear its touches. */
+    object ListView : HostClass(LIST)
+    object ListGrid : HostClass("androidx.recyclerview.widget.GridLayoutManager")
+    object ListDecoration : HostClass("$LIST\$ItemDecoration")
+    object ListTouch : HostClass("$LIST\$OnItemTouchListener")
 }

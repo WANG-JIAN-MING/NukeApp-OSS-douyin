@@ -1,7 +1,9 @@
 package io.github.nuke.oss.query.defs
 
+import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
+import io.github.nuke.oss.runtime.annotation.DependsOn
 import io.github.nuke.oss.runtime.annotation.QueryGroup
 
 /** Pages of users. */
@@ -46,6 +48,32 @@ object ProfileQueries {
             returnType = "java.lang.String"
             paramCount = 0
             usingEqStrings("PandaHeader")
+        }
+    })
+
+    private const val ABOUT = "com.ss.android.ugc.aweme.profile.ui.header.ProfileSignatureView"
+
+    /** Shows what somebody wrote about themselves. */
+    object ShowAbout : HostMethod(ABOUT, "void *(String, java.util.List)")
+    object About : HostMethod(ABOUT, "String getSignature()")
+
+    private const val AVATAR_PAGE = "com.ss.android.ugc.aweme.profile.ui.HeaderDetailActivity"
+
+    /** Shows somebody's picture large; its arguments are the view, a switch, the user and the addresses. */
+    object ShowAvatar : HostMethod(
+        AVATAR_PAGE, "void *(com.ss.android.ugc.aweme.base.ui.RemoteImageView, boolean, com.ss.android.ugc.aweme.profile.model.User, String[])",
+    )
+
+    /** Gets the touches of that page, to zoom and drag the picture. */
+    object ZoomsAvatar : MethodQuery(version = 1, { matcher { returnType = "void"; paramCount = 0; usingEqStrings("pinch_zoom_avatar") } })
+
+    @DependsOn(ZoomsAvatar::class)
+    object TouchAvatar : MethodQuery(version = 1, { context ->
+        matcher {
+            declaredClass = context.ownerOf(ZoomsAvatar)
+            name = "onTouch"
+            returnType = "boolean"
+            paramTypes("android.view.View", "android.view.MotionEvent")
         }
     })
 }

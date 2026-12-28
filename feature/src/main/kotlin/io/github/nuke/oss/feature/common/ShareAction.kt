@@ -80,5 +80,6 @@ internal val SHARE_ACTION = listOf(
     ShareQueries.ShowPanel, ShareQueries.StartAction, ShareQueries.ActionLabel, ShareQueries.TapAction, ShareQueries.ShareTool, ShareQueries.SharedThing,
 )
 
-private fun Class<*>.only(type: Class<*>): Field =
+/** The first field of an object that has [type]. */
+internal fun Class<*>.only(type: Class<*>): Field =
     declaredFields.first { it.type == type && !Modifier.isStatic(it.modifiers) }.apply { isAccessible = true }

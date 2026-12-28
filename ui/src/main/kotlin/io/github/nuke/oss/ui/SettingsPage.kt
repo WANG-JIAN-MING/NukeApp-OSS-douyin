@@ -45,6 +45,8 @@ class SettingsPage(
     /** "host" or "standalone", docs/10 section 9. */
     private val mode: String,
     private val window: Window,
+    /** Null where nothing of the page takes a picture. */
+    private val pictures: PicturePicker?,
     /** The page, or its failure, asks to be closed. */
     private val onClose: () -> Unit,
 ) : AutoCloseable {
@@ -165,6 +167,10 @@ class SettingsPage(
         override fun toast(key: String) {
             val text = Strings.byName(key)
             activity.runOnUiThread { Toast.makeText(activity, text, Toast.LENGTH_SHORT).show() }
+        }
+
+        override fun pickPicture(side: Int) = activity.runOnUiThread {
+            if (!released) pictures?.pick(activity, side) { data, error -> session.notify("ui.picturePicked", JSONObject().put("data", data).put("error", error)) }
         }
 
         override fun environment(): JSONObject {

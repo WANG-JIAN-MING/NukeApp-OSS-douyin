@@ -64,19 +64,20 @@ package-lock ───┘                                         │
 | `ui.close` | 关闭配置界面 |
 | `ui.haptic` | 手机轻微振动一下（`{toggle}` 区分点击与开关）。这是通知，没有返回值；与 `ui.close` 一样在 Bridge 线程上立即处理，不排队等工作线程 |
 | `ui.toast` | 用抖音的 Toast 显示一条消息（参数是字符串键） |
+| `ui.pickPicture` | 打开系统的图片选择，`{side}` 是最大边长（像素）。立即返回，结果由通知 `ui.picturePicked` 送来：`{data}` 是 `data:` 地址，`{error}` 是原因，都没有表示用户没选。选图可能超过调用的 15 秒时限，所以不用返回值 |
 | `cap.list` | 能力与管理端点目录（含可用性与锁定原因链），按调用方过滤 |
 | `cap.call` | `{id, input}` → 结果。`id` 是管理端点或任何能力，后者的调用方身份为 `Caller.WebUi` |
 
 管理操作（功能开关、配置读写、诊断、重新扫描、MCP 令牌）都是 `module.*` 能力，统一走 `cap.call`，Bridge 不为它们单独加方法。
 
-Kotlin 推送的通知：`ui.back`、`ui.themeChanged`、`ui.insetsChanged`、`i18n.changed`、`config.changed`、`query.scanProgress`、`query.scanFinished`。
+Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`ui.insetsChanged`、`i18n.changed`、`config.changed`、`query.scanProgress`、`query.scanFinished`。
 
 ## 6. 页面
 
 | 页面 | 内容 |
 |---|---|
 | 首页 | 搜索功能；当前账号的资料卡（头像、昵称、用户 ID，点用户 ID 复制）；安全模式开关；按分区排列的功能分类；诊断、MCP、设置、配置备份（导出与导入）、关于的入口 |
-| 分类 | 该分类的功能：开关、锁定标记、"重启后生效"标记，开发者模式下显示功能 ID。点开有选项的功能是选项对话框（按 Schema 通用渲染，一起保存），点开锁定的功能是原因链或失败记录。自己会做事的功能另有"运行记录"；喂小火人的食物从好友的小火人读取后选择 |
+| 分类 | 该分类的功能：开关、锁定标记、"重启后生效"标记，开发者模式下显示功能 ID。点开有选项的功能是选项对话框（按 Schema 通用渲染，一起保存），点开锁定的功能是原因链或失败记录。自己会做事的功能另有"运行记录"；喂小火人的食物从好友的小火人读取后选择；好友分组的头像由页面裁成 128 像素的小图，与选项一起保存 |
 | 诊断 | 重新扫描与查询统计、诊断报告、清除模块数据、各状态的功能数量、失败记录（查看、清除即解锁）、失败的查询、不可用的能力 |
 | MCP | 开关、监听地址与端口、令牌列表与作用域、每个 `DESTRUCTIVE` 能力的允许开关。审计目前只写日志 |
 | 设置 | 外观：语言（跟随系统 / 简体中文 / 繁體中文 / English）、点击振动；开发者模式 |

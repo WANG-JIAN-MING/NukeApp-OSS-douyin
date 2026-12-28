@@ -15,6 +15,7 @@ class BridgeSessionTest {
     private var closed = 0
     private val toasts = mutableListOf<String>()
     private val haptics = mutableListOf<Boolean>()
+    private val sides = mutableListOf<Int>()
 
     private val backend = object : BridgeBackend {
         override fun init() = JSONObject().put("language", "zh-Hant")
@@ -29,6 +30,7 @@ class BridgeSessionTest {
         override fun close() { closed++ }
         override fun haptic(toggle: Boolean) { haptics += toggle }
         override fun toast(key: String) { toasts += key }
+        override fun pickPicture(side: Int) { sides += side }
         override fun environment() = JSONObject().put("theme", "dark")
     }
     private val session = BridgeSession(backend, { it.run() }, { scripts += it }, host)
@@ -67,6 +69,15 @@ class BridgeSessionTest {
         assertTrue(reply().isNull("result"))
         request("ui.close")
         assertEquals(1, closed)
+    }
+
+    @Test fun aPictureIsAskedForInTheRightSize() {
+        for (side in listOf(512, 0, 100_000)) request("ui.pickPicture", """{"side":$side}""")
+        assertEquals(listOf(512, 1, 2048), sides)
+        scripts.clear()
+        request("ui.pickPicture")
+        assertEquals(-32602, reply().getJSONObject("error").getInt("code"))
+        assertEquals(3, sides.size)
     }
 
     @Test fun backendErrorCarriesItsCode() {

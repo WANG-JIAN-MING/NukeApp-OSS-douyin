@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Feature, FeatureOption, Json } from "../bridge/protocol";
 import { useApp } from "../context";
 import { FoodEditor } from "./FoodEditor";
+import { GroupsEditor } from "./GroupsEditor";
 import { HistoryDialog } from "./History";
 import { PeerEditor, PeerNumbersEditor } from "./PeerEditor";
 import { CheckRow, Dialog, Group, NavRow, SelectRow, SwitchRow, TextArea, TextField } from "../nukeui";
@@ -54,6 +55,7 @@ function OptionRow({ featureId, option, onChange, onOpen }: { featureId: string;
     case "enum_set": return <NavRow title={title} subtitle={subtitle} status={t("web_option_chosen", option.value.length)} onClick={onOpen} />;
     case "peer_list": return <NavRow title={title} subtitle={subtitle} status={t("web_option_chosen", option.value.length)} onClick={onOpen} />;
     case "peer_numbers": return <NavRow title={title} subtitle={subtitle} status={t("web_peers_numbers", option.value.length)} onClick={onOpen} />;
+    case "peer_groups": return <NavRow title={title} subtitle={subtitle} status={t("web_option_entries", option.value.length)} onClick={onOpen} />;
     case "string_list": return <NavRow title={title} subtitle={subtitle} status={t("web_option_entries", option.value.length)} onClick={onOpen} />;
   }
 }
@@ -65,7 +67,7 @@ export interface EditorProps<O> { featureId: string; option: O; options: Feature
 const Editor = ({ option, ...rest }: EditorProps<FeatureOption>) =>
   option.kind === "string" && rest.featureId === "chat.auto_pet_feed" ? <FoodEditor option={option} {...rest} />
     : option.kind === "enum_set" ? <ChoiceEditor option={option} {...rest} /> : option.kind === "peer_list" ? <PeerEditor option={option} {...rest} />
-    : option.kind === "peer_numbers" ? <PeerNumbersEditor option={option} {...rest} /> : <TextEditor option={option} {...rest} />;
+    : option.kind === "peer_numbers" ? <PeerNumbersEditor option={option} {...rest} /> : option.kind === "peer_groups" ? <GroupsEditor option={option} {...rest} /> : <TextEditor option={option} {...rest} />;
 
 function ChoiceEditor({ featureId, option, onChange, onClose }: EditorProps<Extract<FeatureOption, { kind: "enum_set" }>>) {
   const { t } = useApp();
@@ -84,7 +86,7 @@ function ChoiceEditor({ featureId, option, onChange, onClose }: EditorProps<Extr
   );
 }
 
-function TextEditor({ featureId, option, onChange, onClose }: EditorProps<Exclude<FeatureOption, { kind: "enum_set" | "peer_list" | "peer_numbers" }>>) {
+function TextEditor({ featureId, option, onChange, onClose }: EditorProps<Exclude<FeatureOption, { kind: "enum_set" | "peer_list" | "peer_numbers" | "peer_groups" }>>) {
   const { t } = useApp();
   const { title, subtitle } = useTexts(featureId, option);
   const [text, setText] = useState(Array.isArray(option.value) ? option.value.join("\n") : String(option.value));

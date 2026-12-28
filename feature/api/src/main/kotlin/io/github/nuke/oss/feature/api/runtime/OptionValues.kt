@@ -6,6 +6,8 @@ import io.github.nuke.oss.feature.api.EnumSetOption
 import io.github.nuke.oss.feature.api.IntOption
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.OptionSpec
+import io.github.nuke.oss.feature.api.PeerGroup
+import io.github.nuke.oss.feature.api.PeerGroupsOption
 import io.github.nuke.oss.feature.api.PeerListOption
 import io.github.nuke.oss.feature.api.PeerNumbersOption
 import io.github.nuke.oss.feature.api.StringListOption
@@ -40,6 +42,19 @@ object OptionValues {
             if (id != PeerNumbersOption.EVERY) requirePeer(id, option.groups)
             id to requireNotNull(entry.substringAfter('=', "").toIntOrNull()?.takeIf { it in option.range }) { "Expected id=number with a number in ${option.range}" }
         }
+        is PeerGroupsOption -> items(json, option.maxItems).map { group(it, option.maxPeers) }
+            .also { groups -> require(groups.distinctBy { it.name }.size == groups.size) { "Expected a name of its own for each group" } }
+    }
+
+    private fun group(json: Any?, maxPeers: Int): PeerGroup {
+        val fields = requireNotNull(json as? Map<*, *>) { "Expected groups with a name and peers" }
+        val name = (fields["name"] as? String)?.trim().orEmpty()
+        require(name.length in 1..PeerGroupsOption.MAX_NAME) { "Expected names of 1 to ${PeerGroupsOption.MAX_NAME} characters" }
+        val peers = strings(fields["peers"], maxPeers).distinct().onEach { requirePeer(it, groups = false) }
+        require(peers.isNotEmpty()) { "Expected friends in every group" }
+        val picture = fields["picture"] as? String ?: ""
+        require(picture.isEmpty() || picture.startsWith("data:image/") && picture.length <= PeerGroupsOption.MAX_PICTURE) { "Expected a small picture as a data URL" }
+        return PeerGroup(name, peers, picture)
     }
 
     private fun requirePeer(id: String, groups: Boolean) {
@@ -47,10 +62,12 @@ object OptionValues {
         require(groups || ':' in id) { "Expected conversations with friends only" }
     }
 
-    private fun strings(json: Any?, limit: Int): List<String> {
+    private fun strings(json: Any?, limit: Int): List<String> = items(json, limit).map { requireNotNull(it as? String) { "Expected a list of strings" } }
+
+    private fun items(json: Any?, limit: Int): List<Any?> {
         val items = requireNotNull(json as? List<*>) { "Expected a list" }
         require(items.size <= limit) { "More than $limit items" }
-        return items.map { requireNotNull(it as? String) { "Expected a list of strings" } }
+        return items
     }
 
     /** The stored value of [option], or its default when none is stored or the stored one is no longer valid. */
@@ -71,6 +88,7 @@ object OptionValues {
         is EnumOption<*> -> (value as Enum<*>).name
         is EnumSetOption<*> -> option.values.filter { it in value as Set<*> }.map { it.name }
         is PeerNumbersOption -> (value as Map<*, *>).map { (id, number) -> "$id=$number" }
+        is PeerGroupsOption -> (value as List<*>).map { it as PeerGroup; mapOf("name" to it.name, "peers" to it.peers, "picture" to it.picture) }
         else -> checkNotNull(value)
     }
 
@@ -97,6 +115,10 @@ object OptionValues {
                 put("maxItems", option.maxItems)
                 put("min", option.range.first)
                 put("max", option.range.last)
+            }
+            is PeerGroupsOption -> {
+                put("maxItems", option.maxItems)
+                put("maxPeers", option.maxPeers)
             }
         }
     }

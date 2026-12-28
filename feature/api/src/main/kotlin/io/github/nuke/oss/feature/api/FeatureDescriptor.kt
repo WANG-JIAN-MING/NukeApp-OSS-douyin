@@ -4,7 +4,7 @@ import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.ProcessKind
 import io.github.nuke.oss.runtime.annotation.Stage
 
-enum class OptionKind { BOOL, INT, STRING, ENUM, ENUM_SET, STRING_LIST, PEER_LIST, PEER_NUMBERS }
+enum class OptionKind { BOOL, INT, STRING, ENUM, ENUM_SET, STRING_LIST, PEER_LIST, PEER_NUMBERS, PEER_GROUPS }
 
 /** An option's key and kind as the processor saw them; [values] are the enum value names for ENUM and ENUM_SET, else empty. */
 class OptionSpec(val key: String, val kind: OptionKind, val values: List<String>)

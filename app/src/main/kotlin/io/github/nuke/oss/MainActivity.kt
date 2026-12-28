@@ -32,7 +32,7 @@ class MainActivity : Activity() {
         Strings.install(resources)
         val info = mapOf("version" to BuildConfig.VERSION_NAME, "buildId" to BUILD_ID, "buildType" to BuildConfig.BUILD_TYPE)
         val backend = StandaloneBackend(info, { StringTable.keys.associateWith { Strings.byName(it) } }, ::openHost, ::exportApk)
-        page = SettingsPage(this, backend, assets, BuildConfig.DEBUG, "standalone", window, ::finish).also { setContentView(it.view) }
+        page = SettingsPage(this, backend, assets, BuildConfig.DEBUG, "standalone", window, pictures = null, ::finish).also { setContentView(it.view) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // Replaces onBackPressed, which the system no longer calls for apps that target API 36 or later.
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { page?.back() }

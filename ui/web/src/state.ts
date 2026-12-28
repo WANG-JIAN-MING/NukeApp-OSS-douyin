@@ -254,6 +254,22 @@ export class Store {
     return (await endpoint(this.bridge, "module.features.records", { id })).records;
   }
 
+  /** Lets the user choose a picture and gives it as a data URL, at most `side` pixels wide and high; null when none was chosen. */
+  pickPicture(side: number): Promise<string | null> {
+    return new Promise((resolve, reject) => {
+      const stop = this.bridge.on("ui.picturePicked", (params) => {
+        stop();
+        const { data, error } = params as { data?: string; error?: string };
+        if (error) reject(new BridgeFailure("INTERNAL", error));
+        else resolve(data ?? null);
+      });
+      this.bridge.call("ui.pickPicture", { side }).catch((e: unknown) => {
+        stop();
+        reject(e);
+      });
+    });
+  }
+
   /** The foods that a pet shared with one of these friends takes; null when nobody shares one. Throws when Douyin does not tell. */
   async loadFoods(friends: string[]): Promise<Food[] | null> {
     for (const id of friends) {

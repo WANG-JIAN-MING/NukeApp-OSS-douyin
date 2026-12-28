@@ -129,8 +129,11 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
         }
     }
 
+    /** The Activity that the user sees. */
+    var front: Activity? = null
+
     override val ui: FeatureUi = object : FeatureUi {
-        override var activity: Activity? = null
+        override val activity: Activity? get() = front
         override fun toast(text: String) = Unit.also { toasts += text }
 
         /** There are no resources here: only what the string is filled with. */

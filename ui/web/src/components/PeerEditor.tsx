@@ -48,17 +48,32 @@ const Search = ({ value, onChange }: { value: string; onChange(value: string): v
   return <TextField label={t("web_peers_search")} placeholder={t("web_peers_search")} icon="search" value={value} onChange={onChange} clear={t("web_clear")} />;
 };
 
-/** Ticks friends and groups. */
+/** Ticks friends and groups; what is chosen comes in the order of ticking. */
+export function PeerPicker({ chosen, groups, limit, onChange }: { chosen: string[]; groups: boolean; limit: number; onChange(chosen: string[]): void }) {
+  const { t } = useApp();
+  const { peers, notice } = usePeers();
+  const about = useAbout();
+  const [search, setSearch] = useState("");
+  // The chosen ones stand where they were when this opened, so that no row moves under the finger.
+  const [first] = useState(chosen);
+  const rows = peerRows(peers, first, groups, search);
+  const toggle = (id: string, on: boolean) => onChange(on ? [...chosen, id] : chosen.filter((x) => x !== id));
+  return (
+    <>
+      <Search value={search} onChange={setSearch} />
+      <Group>
+        {notice}
+        {rows.slice(0, SHOWN).map((p) => <CheckRow key={p.id} title={p.name} subtitle={about(p)} on={chosen.includes(p.id)} onChange={(on) => toggle(p.id, on)} />)}
+      </Group>
+      <p className={`nk-hint ${chosen.length > limit ? "wrong" : ""}`}>{rows.length > SHOWN ? t("web_peers_more", rows.length - SHOWN) : t("web_peers_limit", limit)}</p>
+    </>
+  );
+}
+
 export function PeerEditor({ featureId, option, onChange, onClose }: EditorProps<PeerOption>) {
   const { t } = useApp();
   const { title, subtitle } = useTexts(featureId, option);
-  const { peers, notice } = usePeers();
-  const about = useAbout();
   const [chosen, setChosen] = useState(option.value);
-  const [search, setSearch] = useState("");
-  const toggle = (id: string, on: boolean) => setChosen((all) => (on ? [...all, id] : all.filter((x) => x !== id)));
-  // In the order they had when the dialog opened, so that no row moves under the finger.
-  const rows = peerRows(peers, option.value, option.groups, search);
   const same = chosen.length === option.value.length && chosen.every((id) => option.value.includes(id));
   const tooMany = chosen.length > option.maxItems;
   return (
@@ -67,12 +82,7 @@ export function PeerEditor({ featureId, option, onChange, onClose }: EditorProps
       actions={[{ text: t("web_cancel") }, { text: t("web_confirm"), tone: "accent", disabled: same || tooMany, run: () => onChange(chosen) }]}
     >
       {subtitle && <p className="nk-hint">{subtitle}</p>}
-      <Search value={search} onChange={setSearch} />
-      <Group>
-        {notice}
-        {rows.slice(0, SHOWN).map((p) => <CheckRow key={p.id} title={p.name} subtitle={about(p)} on={chosen.includes(p.id)} onChange={(on) => toggle(p.id, on)} />)}
-      </Group>
-      <p className={`nk-hint ${tooMany ? "wrong" : ""}`}>{rows.length > SHOWN ? t("web_peers_more", rows.length - SHOWN) : t("web_peers_limit", option.maxItems)}</p>
+      <PeerPicker chosen={chosen} groups={option.groups} limit={option.maxItems} onChange={setChosen} />
     </Dialog>
   );
 }

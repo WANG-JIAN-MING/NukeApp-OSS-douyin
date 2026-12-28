@@ -4,10 +4,12 @@ import io.github.nuke.oss.feature.api.PeerNumbersOption
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.OptionKind
 import io.github.nuke.oss.feature.api.OptionSpec
+import io.github.nuke.oss.feature.api.PeerGroup
 import io.github.nuke.oss.feature.api.boolOption
 import io.github.nuke.oss.feature.api.enumOption
 import io.github.nuke.oss.feature.api.enumSetOption
 import io.github.nuke.oss.feature.api.intOption
+import io.github.nuke.oss.feature.api.peerGroupsOption
 import io.github.nuke.oss.feature.api.peerListOption
 import io.github.nuke.oss.feature.api.stringListOption
 import io.github.nuke.oss.feature.api.stringOption
@@ -91,6 +93,27 @@ class OptionValuesTest {
         assertEquals("enum_set", s["kind"])
         assertEquals(listOf("SOME"), s["default"])
         assertEquals(listOf("ALL", "SOME"), s["values"])
+    }
+
+    @Test fun groupsOfFriends() {
+        val groups = peerGroupsOption(maxItems = 2, maxPeers = 2)
+        fun json(name: Any? = "Climbing", peers: Any? = listOf("0:1:1:3", "0:1:1:2"), picture: Any? = null) = mapOf("name" to name, "peers" to peers, "picture" to picture)
+        val picture = "data:image/jpeg;base64,AA=="
+        val expected = listOf(PeerGroup("Climbing", listOf("0:1:1:3", "0:1:1:2"), picture), PeerGroup("B", listOf("0:1:1:2")))
+        val parsed = OptionValues.parse(groups, listOf(json(" Climbing ", picture = picture), json("B", listOf("0:1:1:2", "0:1:1:2"))))
+        assertEquals(expected, parsed)
+        assertEquals("what is stored can be read again", expected, OptionValues.parse(groups, OptionValues.toJson(groups, parsed)))
+        assertEquals("names of friends stay out of logs", "[PeerGroup(2), PeerGroup(1)]", parsed.toString())
+        val bad = listOf(
+            json(name = null), json(name = " "), json(name = "x".repeat(31)), json(name = 5), json(peers = null), json(peers = emptyList<String>()), json(peers = listOf("7")),
+            json(peers = List(3) { "0:1:1:$it" }), json(picture = "https://a/b"), json(picture = "data:image/png," + "x".repeat(32 * 1024)), "Climbing", null,
+        )
+        for (group in bad) assertThrows("$group", IllegalArgumentException::class.java) { OptionValues.parse(groups, listOf(group)) }
+        for (all in listOf(List(3) { json("$it") }, listOf(json("A"), json(" A")), json())) {
+            assertThrows("$all", IllegalArgumentException::class.java) { OptionValues.parse(groups, all) }
+        }
+        val schema = OptionValues.schema(OptionSpec("g", OptionKind.PEER_GROUPS, emptyList()), groups)
+        assertEquals(listOf("peer_groups", emptyList<String>(), 2, 2), listOf("kind", "default", "maxItems", "maxPeers").map(schema::get))
     }
 
     @Test fun numbersOfConversations() {

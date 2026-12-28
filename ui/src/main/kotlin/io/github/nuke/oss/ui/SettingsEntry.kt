@@ -10,20 +10,23 @@ import android.widget.Toast
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.after
+import io.github.nuke.oss.host.ui.FilePicker
 import io.github.nuke.oss.i18n.R
 import io.github.nuke.oss.i18n.Strings
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.hook.arg
 import io.github.nuke.oss.ui.R as UiR
+import java.io.File
 import java.lang.reflect.Method
 
 /** Opens the settings page inside the host (docs/10 section 2). Uses framework classes only, so no query can break it. */
 @Feature(id = "system.settings_entry", category = Category.SYSTEM)
 class SettingsEntry : FeatureEntry {
     override fun FeatureScope.install() {
+        val pictures = PicturePicker(FilePicker(hooks, File(folder, "picked"), ::background))
         val launcher = SettingsLauncher(::failed) { activity, onClosed ->
-            SettingsDialog(activity, checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" }, onClosed).also { it.show() }
+            SettingsDialog(activity, checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" }, pictures, onClosed).also { it.show() }
         }
         val row = RowOnPage(launcher::openOn)
         val activity = Activity::class.java

@@ -51,6 +51,25 @@ class PeerNumbersOption(val range: IntRange, val groups: Boolean, val maxItems: 
     }
 }
 
+/** Some friends under a name, by the ids of the conversations with them. [picture] is a data URL, or empty. */
+data class PeerGroup(val name: String, val peers: List<String>, val picture: String = "") {
+    override fun toString() = "PeerGroup(${peers.size})"
+}
+
+/** Groups of friends, each with a name of its own. */
+class PeerGroupsOption(val maxItems: Int, val maxPeers: Int) : Option<List<PeerGroup>>(emptyList()) {
+    init {
+        require(maxItems > 0 && maxPeers > 0) { "The limits must be positive" }
+    }
+
+    companion object {
+        const val MAX_NAME = 30
+
+        /** The page makes them small; as text, this is about 24 KB. */
+        const val MAX_PICTURE = 32 * 1024
+    }
+}
+
 fun boolOption(default: Boolean = false): BoolOption = BoolOption(default)
 
 fun intOption(default: Int, range: IntRange): IntOption = IntOption(default, range)
@@ -64,5 +83,7 @@ inline fun <reified E : Enum<E>> enumSetOption(vararg default: E): EnumSetOption
 fun stringListOption(maxItems: Int = 100): StringListOption = StringListOption(maxItems)
 
 fun peerListOption(groups: Boolean = true, maxItems: Int = 200): PeerListOption = PeerListOption(groups, maxItems)
+
+fun peerGroupsOption(maxItems: Int = 20, maxPeers: Int = 100): PeerGroupsOption = PeerGroupsOption(maxItems, maxPeers)
 
 fun peerNumbersOption(range: IntRange, groups: Boolean = true, maxItems: Int = 1000): PeerNumbersOption = PeerNumbersOption(range, groups, maxItems)

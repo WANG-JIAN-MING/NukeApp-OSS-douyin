@@ -309,6 +309,7 @@ internal class ManagementEndpoints(
 
     private fun plain(value: Any?): Any? = when (value) {
         is JSONArray -> (0 until value.length()).map { plain(value.opt(it)) }
+        is JSONObject -> value.keys().asSequence().associateWith { plain(value.opt(it)) }
         JSONObject.NULL -> null
         else -> value
     }

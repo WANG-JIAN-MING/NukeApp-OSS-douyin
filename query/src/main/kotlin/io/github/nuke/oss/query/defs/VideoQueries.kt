@@ -1,6 +1,9 @@
 package io.github.nuke.oss.query.defs
 
+import io.github.nuke.oss.query.FieldQuery
 import io.github.nuke.oss.query.HostClass
+import io.github.nuke.oss.query.HostField
+import io.github.nuke.oss.query.HostMethod
 import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.runtime.annotation.DependsOn
 import io.github.nuke.oss.runtime.annotation.QueryGroup
@@ -64,6 +67,27 @@ object VideoQueries {
 
     /** Holds the author and the text of a video. */
     object Intro : HostClass("com.ss.android.ugc.aweme.feed.ui.AwemeIntroInfoLayout")
+
+    private const val CAPTION = "com.ss.android.ugc.aweme.feed.desc.ui.FeedDescFrameLayout"
+    private const val PAGE = "com.ss.android.ugc.aweme.feed.mensa.model.MensaContext"
+
+    /** The text of a video was pressed for long: the view calls its listener, which knows the page and that the video. */
+    object HoldCaption : MethodQuery(version = 1, {
+        matcher { declaredClass = CAPTION; returnType = "void"; paramCount = 0; usingEqStrings("triggerLongPress by ") }
+    })
+    object CaptionPage : FieldQuery(version = 1, {
+        matcher {
+            type = PAGE
+            addReadMethod { declaredClass = CAPTION; usingEqStrings("triggerLongPress by ") }
+        }
+    })
+    object PageVideo : HostMethod(PAGE, "$AWEME *()")
+    object CaptionListener : HostMethod(CAPTION, "* getLongPressListener()")
+
+    /** The video that the press was timed for, the one that is shown, and whether the end of the touch belongs to the press. */
+    object HeldCaption : HostField(CAPTION, "* tempIdentifier")
+    object ShownCaption : HostField(CAPTION, "* uniqueIdentifier")
+    object CaptionHeld : HostField(CAPTION, "* performedLongPress")
 
     /** What the parts of a video's page are bound to. */
     object PartModel : HostClass("com.ss.android.ugc.aweme.feed.model.VideoItemParams")

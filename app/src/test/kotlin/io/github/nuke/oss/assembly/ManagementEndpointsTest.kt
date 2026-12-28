@@ -16,10 +16,13 @@ import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.OptionKind
 import io.github.nuke.oss.feature.api.OptionSpec
+import io.github.nuke.oss.feature.api.PeerGroup
 import io.github.nuke.oss.feature.api.intOption
+import io.github.nuke.oss.feature.api.peerGroupsOption
 import io.github.nuke.oss.feature.api.runtime.FeatureManager
 import io.github.nuke.oss.feature.api.runtime.NoContracts
 import io.github.nuke.oss.feature.api.runtime.NoSurroundings
+import io.github.nuke.oss.feature.api.runtime.OptionValues
 import io.github.nuke.oss.host.service.HostServices
 import io.github.nuke.oss.host.storage.AtomicFile
 import io.github.nuke.oss.host.storage.BootGuard
@@ -67,12 +70,13 @@ class ManagementEndpointsTest {
 
     private class Entry : FeatureEntry {
         val count = intOption(3, 1..10)
+        val groups = peerGroupsOption()
         override fun FeatureScope.install() = Unit
     }
 
     private fun descriptor(id: String, requires: List<String> = emptyList(), on: Boolean = false) = FeatureDescriptor(
-        id, Category.OTHER, Stage.EARLY, listOf(ProcessKind.MAIN), true, listOf(OptionSpec("count", OptionKind.INT, emptyList())),
-        { Entry() }, { listOf<Option<*>>((it as Entry).count) }, requires, defaultEnabled = on,
+        id, Category.OTHER, Stage.EARLY, listOf(ProcessKind.MAIN), true, listOf(OptionSpec("count", OptionKind.INT, emptyList()), OptionSpec("groups", OptionKind.PEER_GROUPS, emptyList())),
+        { Entry() }, { (it as Entry).run { listOf<Option<*>>(count, groups) } }, requires, defaultEnabled = on,
     )
 
     private object Found : ClassQuery(1, {})
@@ -245,6 +249,15 @@ class ManagementEndpointsTest {
         assertEquals(true, stored.features.getValue("misc.x").enabled)
         call("module.options.set", "id" to "misc.x", "key" to "count", "value" to 7)
         assertEquals(FeatureSettings(true, mapOf("count" to 7L)), ConfigCodec.decode(File(tmp.root, "config.json").readText()).features["misc.x"])
+    }
+
+    @Test fun groupsAreStoredAsTheyWereSent() {
+        val sent = JSONArray("""[{"name":"Climbing","peers":["0:1:1:3","0:1:1:2"],"picture":"data:image/png,x"}]""")
+        val shown = call("module.options.set", "id" to "misc.x", "key" to "groups", "value" to sent).getJSONArray("options").getJSONObject(1).getJSONArray("value").getJSONObject(0)
+        assertEquals(listOf("Climbing", "[\"0:1:1:3\",\"0:1:1:2\"]", "data:image/png,x"), listOf("name", "peers", "picture").map { shown.get(it).toString() })
+        val stored = ConfigCodec.decode(File(tmp.root, "config.json").readText()).features.getValue("misc.x").options
+        assertEquals(listOf(PeerGroup("Climbing", listOf("0:1:1:3", "0:1:1:2"), "data:image/png,x")), OptionValues.parse(peerGroupsOption(), stored["groups"]))
+        assertEquals("INVALID_ARGUMENT", code("module.options.set", "id" to "misc.x", "key" to "groups", "value" to JSONArray("""[{"name":"Climbing"}]""")))
     }
 
     @Test fun anOptionLeavesTheDefaultSwitchAlone() {

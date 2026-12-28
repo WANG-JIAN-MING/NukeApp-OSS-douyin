@@ -119,6 +119,7 @@ class FeatureCollector(private val logger: KSPLogger) {
             "StringListOption" to "STRING_LIST",
             "PeerListOption" to "PEER_LIST",
             "PeerNumbersOption" to "PEER_NUMBERS",
+            "PeerGroupsOption" to "PEER_GROUPS",
         ).mapKeys { "${Names.API_PACKAGE}.${it.key}" }
     }
 }

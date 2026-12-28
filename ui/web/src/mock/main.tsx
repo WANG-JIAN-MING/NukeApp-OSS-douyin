@@ -31,6 +31,9 @@ let features: Feature[] = query.has("empty") ? [] : [
     { key: "friends", kind: "peer_list", default: [], value: ["0:1:1:2"], groups: false, maxItems: 100 },
     { key: "food_id", kind: "string", default: "", value: "9", maxLength: 19 },
   ] },
+  { ...base, id: "sharing.friend_groups", category: "sharing", status: "AVAILABLE", enabled: true, options: [
+    { key: "groups", kind: "peer_groups", default: [], value: [{ name: "Climbing", peers: ["0:1:1:2", "0:1:1:3"], picture: "" }], maxItems: 20, maxPeers: 100 },
+  ] },
   { ...base, id: "chat.keep_recalled", category: "chat", hotToggle: false, status: "AVAILABLE", enabled: true, restartRequired: true },
   { ...base, id: "sharing.trim_panel", category: "sharing", status: "LOCKED_QUERY", enabled: false, reasons: chain },
   { ...base, id: "feed.auto_like", category: "feed", status: "LOCKED_FAILURE", enabled: true },
@@ -145,6 +148,7 @@ const bridge = {
           zygiskRecord: "pre_ok\nclassloader_ok\nnatives_registered\nartifacts_written\nbootstrap_returned" },
       };
     }
+    if (method === "ui.pickPicture") notify("ui.picturePicked", { data: avatar });
     return method === "cap.call" ? endpoints[params.id](params.input) : null;
   },
   tell: (method: string, params: unknown) => console.info(method, JSON.stringify(params)),
