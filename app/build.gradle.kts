@@ -106,6 +106,7 @@ dependencies {
     implementation(project(":feature"))
     implementation(project(":mcp"))
     implementation(project(":ui"))
+    implementation(libs.libxposed.service)
     // android.jar's org.json is an empty stub in unit tests; the device provides the real one.
     testImplementation(libs.json)
 }

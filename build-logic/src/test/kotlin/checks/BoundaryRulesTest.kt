@@ -24,6 +24,14 @@ class BoundaryRulesTest {
         assertEquals(1, deps(":app", dep("compileOnly", "de.robv.android.xposed:api")).size)
     }
 
+    @Test fun onlyTheAppMayUseTheServiceOfAFramework() {
+        val service = dep("implementation", "io.github.libxposed:service")
+        val src = "import io.github.libxposed.service.XposedService\n"
+        assertEquals(emptyList<String>(), deps(":app", service) + BoundaryRules.importViolations(":app", host, "A.kt", src))
+        assertEquals(2, (deps(":core:loader", service) + BoundaryRules.importViolations(":core:loader", host, "A.kt", src)).size)
+        assertEquals(1, deps(":app", dep("implementation", "io.github.libxposed:api")).size)
+    }
+
     @Test fun testConfigurationsAreIgnored() =
         assertEquals(emptyList<String>(), deps(":feature", dep("testImplementation", ":capability:impl")))
 

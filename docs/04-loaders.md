@@ -32,6 +32,8 @@
 
 注意区分两个 `module.prop`：`META-INF/xposed/module.prop` 给 libxposed 框架读，根目录的给 Magisk 读。
 
+模块自身的 App 不是宿主，但经典框架也会把模块加载进它的进程。`Xposed82Entry` 认出自己的包名后，只向 App 类加载器里的 `Activation.report` 报告框架名，不认领进程、不装任何 Hook。API 102 的框架不这样做，它通过 `io.github.libxposed:service` 的 Provider 交给 App 一个服务，从中能读到作用域和正在运行的目标进程（[10 第 9 节](10-webui.md#9-模块自身-app)）。
+
 宿主范围只有一个权威来源：`app/host-scope.properties`，写明包名和不进入的子进程；构建时生成 `HostScope`。主进程与其余子进程都会进入。`scope.list`、`xposedscope`、Rust 侧的进程过滤与 `checkApkContents` 都与它比对。
 
 ## 3. 入口仲裁

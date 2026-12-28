@@ -28,6 +28,10 @@ internal class Endpoint(
     }
 }
 
+/** What the page is told about them. */
+internal fun Map<String, Endpoint>.toJson() =
+    JSONArray(map { (id, endpoint) -> JSONObject().put("id", id).put("effect", if (endpoint.write) "WRITE" else "READ") })
+
 internal inline fun <reified T> JSONObject.required(key: String): T =
     requireNotNull(opt(key) as? T) { "$key must be a ${T::class.java.simpleName}" }
 

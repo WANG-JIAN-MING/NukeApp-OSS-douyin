@@ -1,5 +1,6 @@
 package io.github.nuke.oss.assembly
 
+import io.github.nuke.oss.capability.Audience
 import io.github.nuke.oss.runtime.loader.ModuleArtifact
 
 /** What native/risk finds out about this device and this process (docs/11 section 8). Nothing of it is kept or sent. */
@@ -8,8 +9,11 @@ internal object DeviceCheck {
     private enum class Level { ALERT, WARN, INFO, UNKNOWN, OK }
     private enum class Kind { HARD, WEAK, ENV, NOTE }
 
-    /** Loads the library when it is first needed. Takes a moment, so not on the main thread. */
-    fun run(artifact: ModuleArtifact): Map<String, Any?> {
+    /** For the page only: it says how the device is protected, or not. */
+    fun endpoint(artifact: ModuleArtifact) = "module.device.check" to Endpoint(false, Audience.UI_ONLY, "", "{}") { run(artifact) }
+
+    /** Loads the library when it is first needed. */
+    private fun run(artifact: ModuleArtifact): Map<String, Any?> {
         // Under Zygisk only the APK is there, and the linker can load from inside of it.
         if (artifact.nativeDir != null) System.load("${artifact.apkPath}!/lib/arm64-v8a/libnuke_risk.so") else System.loadLibrary("nuke_risk")
         return report(scan())

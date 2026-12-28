@@ -55,6 +55,7 @@ import kotlin.concurrent.thread
  * cleared after the first frame in the main process.
  */
 class ApplicationLoaderProfile : LoaderProfile {
+    override val moduleId: String = BuildConfig.APPLICATION_ID
     override val hostScope: HostScope = HOST_SCOPE
     override val buildId: String = BUILD_ID
 
@@ -225,7 +226,7 @@ class ApplicationLoaderProfile : LoaderProfile {
                     { services.im()?.uid },
                 ) { token -> ModuleTools(endpoints.endpoints).tools(token) }
                 mcp = server
-                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} }, { DeviceCheck.run(env.artifact) })
+                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} }, mapOf(DeviceCheck.endpoint(env.artifact), linkEndpoint(app::openLink)))
                 queries.listen { backend?.emit("queries.changed") }
                 backend = AppBridgeBackend(
                     endpoints::list, endpoints::call, info, { store.current.language.key },

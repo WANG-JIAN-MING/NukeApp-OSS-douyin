@@ -5,6 +5,7 @@ import io.github.nuke.oss.runtime.loader.LoaderEnv
 import io.github.nuke.oss.runtime.loader.LoaderProfile
 
 class RecordingProfile : LoaderProfile {
+    override val moduleId = "io.github.nuke.oss"
     override val hostScope = HostScope("com.ss.android.ugc.aweme", setOf("sandboxed_process"))
     override val buildId = "test+1"
     val ready = mutableListOf<LoaderEnv>()

@@ -225,9 +225,22 @@ test("back closes the newest layer, then the page", async () => {
 
 test("the module's own app loads nothing from the host", async () => {
   init = async () => ({ mode: "standalone", info: {}, language: "system", strings: {}, theme: "light", insets: {} });
-  await store.start();
-  expect(store.get().phase).toBe("ready");
+  const starting = store.start();
+  await settle();
+  take("module.settings.get").resolve({ theme: "dark", hasBackground: false });
+  take("app.status.get").resolve({ state: "NONE", iconShown: true });
+  await starting;
+  expect(store.get()).toMatchObject({ phase: "ready", settings: { theme: "dark" }, app: { state: "NONE" } });
   expect(calls).toEqual([]);
+  listeners["config.changed"]!({});
+  await settle();
+  take("module.settings.get").resolve({ theme: "light", hasBackground: false });
+  expect(calls).toEqual([]);
+  listeners["status.changed"]!({});
+  await settle();
+  take("app.status.get").resolve({ state: "ACTIVE", iconShown: true });
+  await settle();
+  expect(store.get().app).toMatchObject({ state: "ACTIVE" });
   const opening = store.openHost();
   await settle();
   take("app.open_host").reject(new BridgeFailure("NOT_FOUND", "x"));

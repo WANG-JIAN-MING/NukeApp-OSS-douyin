@@ -114,6 +114,7 @@ class ZygiskBootstrapTest {
 
     @Test fun hooksOfTheProfileSeeTheCallThatStartedIt() {
         val profile = object : LoaderProfile {
+            override val moduleId = "io.github.nuke.oss"
             override val hostScope = RecordingProfile().hostScope
             override val buildId = "b"
             override fun onLoaderReady(env: LoaderEnv) {
@@ -135,6 +136,7 @@ class ZygiskBootstrapTest {
 
     @Test fun theHostStartsWithoutABrokenProfile() {
         val profile = object : LoaderProfile {
+            override val moduleId = "io.github.nuke.oss"
             override val hostScope = RecordingProfile().hostScope
             override val buildId = "b"
             override fun onLoaderReady(env: LoaderEnv) = throw LinkageError("broken")

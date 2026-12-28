@@ -7,6 +7,8 @@
 # Loader entries are named by the entry metadata; the profile is loaded by name from :core:loader.
 -keep class io.github.nuke.oss.loader.xposed82.Xposed82Entry { <init>(); public *; }
 -keep class io.github.nuke.oss.loader.libxposed102.Libxposed102Entry { <init>(); public *; }
+# Xposed82Entry calls it by name from another class loader.
+-keep class io.github.nuke.oss.assembly.Activation { public static void report(java.lang.String); }
 # native/zygisk/src/jni.rs has these names and signatures.
 -keep class io.github.nuke.oss.loader.zygisk.ZygiskEntry { public static java.lang.String bootstrap(java.lang.String, java.lang.String); }
 -keep class io.github.nuke.oss.backend.lsplant.JniLsplantDriver { native <methods>; }

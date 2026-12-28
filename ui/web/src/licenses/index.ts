@@ -74,6 +74,7 @@ export const COMPONENTS: { part: "page" | "module" | "native"; items: Component[
     { name: "DexKit", license: "Apache-2.0", by: "Copyright (C) LuckyPray", url: "https://github.com/LuckyPray/DexKit" },
     { name: "FlatBuffers", license: "Apache-2.0", by: "Copyright 2014 Google Inc. All rights reserved.", url: "https://github.com/google/flatbuffers" },
     { name: "Silk-Codec-Android", license: "Apache-2.0", by: "YunJavaPro", url: "https://github.com/YunJavaPro/Silk-Codec-Android" },
+    { name: "libxposed service", license: "Apache-2.0", by: "libxposed", url: "https://github.com/libxposed/service" },
   ] },
   { part: "native", items: [
     { name: "LSPlant", license: "LGPL-3.0", by: "Copyright (C) 2022 LSPosed", url: "https://github.com/LSPosed/LSPlant" },

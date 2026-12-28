@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLinks } from "../components/Links";
 import { TextDialog } from "../components/TextDialog";
 import { useApp } from "../context";
 import { Badge, Code, Group, Icon, NavRow, type Open, Page, Pages, Row } from "../nukeui";
@@ -14,6 +15,7 @@ function Facts({ back, open }: { back(): void; open: Open }) {
   const { state, t } = useApp();
   const [record, setRecord] = useState(false);
   const { info } = state;
+  const links = useLinks();
   const facts: [string, string | undefined | null][] = [
     [t("web_info_version"), info.version],
     [t("web_info_build"), info.buildId],
@@ -33,6 +35,7 @@ function Facts({ back, open }: { back(): void; open: Open }) {
           <NavRow title={t("web_zygisk_record")} icon={<Badge icon="report" />} onClick={() => setRecord(true)} />
         )}
         <NavRow title={t("web_licenses")} icon={<Badge icon="license" />} onClick={() => open("licenses")} />
+        {links}
       </Group>
       {record && <TextDialog title={t("web_zygisk_record")} text={info.zygiskRecord ?? ""} onClose={() => setRecord(false)} />}
     </Page>

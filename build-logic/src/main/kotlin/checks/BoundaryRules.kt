@@ -8,6 +8,11 @@ object BoundaryRules {
     val FRAMEWORK_PACKAGES: List<String> = listOf("de.robv.android.xposed.", "io.github.libxposed.")
     val FRAMEWORK_GROUPS: Set<String> = setOf("de.robv.android.xposed", "io.github.libxposed")
 
+    /** Tells the module's own app what a framework does with the module. It is no API that a framework provides. */
+    private const val SERVICE = "io.github.libxposed:service"
+    private const val SERVICE_PACKAGE = "io.github.libxposed.service."
+    private const val APP = ":app"
+
     private const val LOADER = ":core:loader"
 
     private val MODULES: Map<String, Set<String>> = mapOf(
@@ -31,7 +36,7 @@ object BoundaryRules {
     )
 
     /** Allowed project dependencies per module, as in docs/02 §2. `:app` may depend on every other module. */
-    val ALLOWED: Map<String, Set<String>> = MODULES + (":app" to MODULES.keys)
+    val ALLOWED: Map<String, Set<String>> = MODULES + (APP to MODULES.keys)
 
     fun parseHostPrefixes(text: String): List<String> =
         text.lines().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }
@@ -46,6 +51,8 @@ object BoundaryRules {
                 if (target !in allowed) {
                     violations += "$module must not depend on $target (${dep.configuration})"
                 }
+            } else if (target == SERVICE) {
+                if (module != APP) violations += "$module must not depend on $target (${dep.configuration}); only $APP may"
             } else if (target.substringBefore(':') in FRAMEWORK_GROUPS) {
                 if (module != LOADER) {
                     violations += "$module must not depend on framework API $target (${dep.configuration}); only $LOADER may"
@@ -64,7 +71,9 @@ object BoundaryRules {
         source.lines().forEachIndexed { index, line ->
             val name = IMPORT.find(line)?.groupValues?.get(1) ?: return@forEachIndexed
             val where = "$module $file:${index + 1}"
-            if (module != LOADER && FRAMEWORK_PACKAGES.any { name.startsWith(it) }) {
+            if (name.startsWith(SERVICE_PACKAGE)) {
+                if (module != APP) violations += "$where imports $name; only $APP may"
+            } else if (module != LOADER && FRAMEWORK_PACKAGES.any { name.startsWith(it) }) {
                 violations += "$where imports framework API $name; only $LOADER may"
             } else if (hostPrefixes.any { name.startsWith(it) }) {
                 violations += "$where imports host class $name; reach it through a query"

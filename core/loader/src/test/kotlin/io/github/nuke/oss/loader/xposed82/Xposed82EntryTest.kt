@@ -17,6 +17,7 @@ import java.util.Properties
 
 class Xposed82EntryTest {
     private val props = Properties()
+    private val reported = mutableListOf<String>()
     private val profile = RecordingProfile()
     private val backend: HookBackend = Xposed82Backend(object : io.github.nuke.oss.backend.xposed82.Xposed82Driver {
         override val canDeoptimize = false
@@ -31,6 +32,10 @@ class Xposed82EntryTest {
         arbiter = { EntryArbiter(LoaderKind.XPOSED82, it, props) },
         backend = { backend },
         framework = { "LSPosed" to 82 },
+        report = { app, framework ->
+            if (app !== javaClass.classLoader) throw ClassNotFoundException()
+            reported += framework
+        },
     )
 
     @Before fun zygote() {
@@ -59,6 +64,15 @@ class Xposed82EntryTest {
         assertEquals(82, env.frameworkApi)
         assertEquals("LSPosed", env.frameworkName)
         assertEquals("com.ss.android.ugc.aweme:push", env.processName)
+    }
+
+    @Test fun theModulesOwnAppHearsOfTheFrameworkAndIsNoHost() {
+        entry.handleLoadPackage(param("io.github.nuke.oss", "io.github.nuke.oss", first = true))
+        assertEquals(listOf("LSPosed"), reported)
+        assertEquals(0, profile.ready.size)
+        // An app of another build may lack the class; that is no reason to fail there.
+        entry.handleLoadPackage(param("io.github.nuke.oss", "io.github.nuke.oss", first = true).also { it.classLoader = ClassLoader.getSystemClassLoader().parent })
+        assertEquals(1, reported.size)
     }
 
     @Test fun triesOnlyOnce() {

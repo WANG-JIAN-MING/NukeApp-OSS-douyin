@@ -8,12 +8,18 @@ import io.github.nuke.oss.runtime.loader.ModuleArtifact
 
 internal object LoaderProfiles {
     const val APPLICATION_PROFILE = "io.github.nuke.oss.assembly.ApplicationLoaderProfile"
+    private const val ACTIVATION = "io.github.nuke.oss.assembly.Activation"
 
     /** Loads the :app profile by name in the entry's own class loader; :core:loader cannot depend on :app. */
     fun application(): LoaderProfile =
         Class.forName(APPLICATION_PROFILE, true, LoaderProfiles::class.java.classLoader)
             .getDeclaredConstructor()
             .newInstance() as LoaderProfile
+
+    /** Tells the module's own app that [framework] loads the module. [app] is its class loader, not the entry's own. */
+    fun reportActivation(app: ClassLoader, framework: String) {
+        Class.forName(ACTIVATION, true, app).getMethod("report", String::class.java).invoke(null, framework)
+    }
 }
 
 internal class EntryEnv(

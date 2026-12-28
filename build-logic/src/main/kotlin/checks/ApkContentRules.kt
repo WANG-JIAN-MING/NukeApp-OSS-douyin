@@ -11,7 +11,7 @@ object ApkContentRules {
         "Lcom/github/kyuubiran/ezxhelper/",
         "Lcom/highcapable/",
         "Lorg/lsposed/hiddenapibypass/",
-        "Lde/robv/android/xposed/", "Lio/github/libxposed/",
+        "Lde/robv/android/xposed/", "Lio/github/libxposed/api/",
     )
 
     val FORBIDDEN_ENTRY_PATTERNS: List<Regex> = listOf(

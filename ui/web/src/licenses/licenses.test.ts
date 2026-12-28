@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import catalog from "../../../../gradle/libs.versions.toml?raw";
-import crates from "../../../../native/zygisk/Cargo.lock?raw";
+import guard from "../../../../native/guard/Cargo.lock?raw";
+import risk from "../../../../native/risk/Cargo.lock?raw";
+import zygisk from "../../../../native/zygisk/Cargo.lock?raw";
 import sources from "../../../../native/third_party.lock.json?raw";
 import npm from "../../package.json?raw";
 import { type Component, COMPONENTS, licenseText, reflow } from "./index";
@@ -16,8 +18,8 @@ test("every locked C++ library is listed with its license", () => {
 
 test("every crate and npm package that ends up in the module is listed", () => {
   // The rest are our own, or run at build time only: jni-sys-macros and what it needs.
-  const build = ["nuke_guard", "nuke_zygisk", "jni-sys-macros", "proc-macro2", "quote", "syn", "unicode-ident"];
-  const linked = [...crates.matchAll(/^name = "(.+)"$/gm)].map((m) => m[1]!).filter((name) => !build.includes(name));
+  const build = ["nuke_guard", "nuke_risk", "nuke_zygisk", "jni-sys-macros", "proc-macro2", "quote", "syn", "unicode-ident"];
+  const linked = [...[guard, risk, zygisk].join("\n").matchAll(/^name = "(.+)"$/gm)].map((m) => m[1]!).filter((name) => !build.includes(name));
   const bundled = Object.keys((JSON.parse(npm) as { dependencies: Record<string, string> }).dependencies);
   expect([...linked, ...bundled].filter((name) => !named(name))).toEqual([]);
   expect([...linked, ...bundled].length).toBeGreaterThan(3);
@@ -25,10 +27,10 @@ test("every crate and npm package that ends up in the module is listed", () => {
 
 test("the Android libraries of the version catalog are listed, or are not in the module", () => {
   // Build plugins and test libraries, and the framework APIs, which are compiled against only.
-  const outside = /^(com\.android\.tools|org\.jetbrains\.kotlin:kotlin-gradle|com\.google\.devtools\.ksp|junit:|org\.json:|de\.robv\.|io\.github\.libxposed)/;
+  const outside = /^(com\.android\.tools|org\.jetbrains\.kotlin:kotlin-gradle|com\.google\.devtools\.ksp|junit:|org\.json:|de\.robv\.|io\.github\.libxposed:api)/;
   const modules = [...catalog.matchAll(/module = "(.+?)"/g)].map((m) => m[1]!).filter((module) => !outside.test(module));
-  expect(modules.sort()).toEqual(["com.github.YunJavaPro:Silk-Codec-Android", "org.luckypray:dexkit"]);
-  expect(named("Silk-Codec-Android") && named("DexKit")).toBe(true);
+  expect(modules.sort()).toEqual(["com.github.YunJavaPro:Silk-Codec-Android", "io.github.libxposed:service", "org.luckypray:dexkit"]);
+  expect(["Silk-Codec-Android", "libxposed service", "DexKit"].every(named)).toBe(true);
 });
 
 test("every license has its whole text", () => {

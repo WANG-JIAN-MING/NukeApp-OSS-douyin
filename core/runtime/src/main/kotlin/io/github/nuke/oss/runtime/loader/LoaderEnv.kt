@@ -23,9 +23,10 @@ interface LoaderEnv {
 
 /**
  * Implemented once, in :app. Entries read [hostScope] to filter processes and [buildId] to fill
- * [ModuleArtifact] before calling [onLoaderReady].
+ * [ModuleArtifact] before calling [onLoaderReady]. [moduleId] is the package of the module's own app.
  */
 interface LoaderProfile {
+    val moduleId: String
     val hostScope: HostScope
     val buildId: String
     fun onLoaderReady(env: LoaderEnv)

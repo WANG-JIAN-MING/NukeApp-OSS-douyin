@@ -1,5 +1,5 @@
 import { type Bridge, BridgeFailure, endpoint } from "./bridge/client";
-import type { Account, Capability, DeviceReport, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
+import type { Account, AppStatus, Capability, DeviceReport, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
 import type { StringKey } from "./i18n/keys.gen";
 
 export interface Notice { kind: "info" | "error"; key: StringKey; detail?: string }
@@ -23,6 +23,8 @@ export interface AppState {
   mcp: McpState | null;
   /** Null until it is known, or if it cannot be. */
   account: Account | null;
+  /** In the module's own app only. */
+  app: AppStatus | null;
   notice: Notice | null;
 }
 
@@ -51,7 +53,7 @@ function coalesced(action: () => Promise<void>): () => void {
 export class Store {
   private state: AppState = {
     phase: "loading", error: "", mode: "host", info: { version: "", buildId: "", buildType: "" }, strings: {}, theme: "light",
-    insets: {}, features: null, diagnostics: null, settings: null, background: null, queries: null, capabilities: null, mcp: null, account: null, notice: null,
+    insets: {}, features: null, diagnostics: null, settings: null, background: null, queries: null, capabilities: null, mcp: null, account: null, app: null, notice: null,
   };
   private readonly subscribers = new Set<() => void>();
   private readonly queues = new Map<string, { tail: Promise<void>; waiting: number }>();
@@ -77,8 +79,9 @@ export class Store {
     this.bridge.on("ui.insetsChanged", (p) => this.set({ insets: p as Insets }));
     this.bridge.on("i18n.changed", () => void this.attempt(() => this.loadInit()));
     this.bridge.on("config.changed", () => void this.attempt(async () => {
-      await Promise.all([this.loadFeatures(), this.loadSettings()]);
+      await Promise.all([this.state.mode === "host" && this.loadFeatures(), this.loadSettings()]);
     }));
+    this.bridge.on("status.changed", coalesced(() => this.attempt(() => this.loadApp())));
     this.bridge.on("queries.changed", coalesced(() => this.attempt(async () => {
       await this.loadQueries();
       // Features follow the results only once the scan has ended.
@@ -93,6 +96,7 @@ export class Store {
       return;
     }
     if (this.state.mode === "host") await this.reload();
+    else await Promise.all([this.attempt(() => this.loadSettings()), this.attempt(() => this.loadApp())]);
     this.set({ phase: "ready" });
   }
 
@@ -122,6 +126,23 @@ export class Store {
   private async loadInit() {
     const { mode, info, strings, theme, insets } = await this.bridge.call("ui.init", {});
     this.set({ mode, info, strings, theme, insets });
+  }
+
+  private async loadApp() {
+    this.set({ app: await endpoint(this.bridge, "app.status.get", {}) });
+  }
+
+  refreshApp = () => this.attempt(() => this.loadApp());
+
+  showIcon(shown: boolean): Promise<void> {
+    return this.attempt(async () => {
+      await endpoint(this.bridge, "app.icon.set", { shown });
+      await this.loadApp();
+    });
+  }
+
+  openLink(link: "source" | "channel"): Promise<void> {
+    return this.attempt(async () => void (await endpoint(this.bridge, "module.link.open", { link })));
   }
 
   private async loadFeatures() {

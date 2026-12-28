@@ -43,7 +43,7 @@ object ModuleResources {
     }
 
     /** Only the locale, so everything else keeps following the host; null follows the host's language too. */
-    internal fun overrideFor(language: UiLanguage): Configuration? =
+    fun overrideFor(language: UiLanguage): Configuration? =
         if (language == UiLanguage.SYSTEM) null else Configuration().apply { setLocale(localeFor(language, Locale.getDefault())) }
 
     internal fun buildIdMatches(expected: String, asset: String?): Boolean = asset != null && asset.trim() == expected

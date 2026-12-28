@@ -131,6 +131,17 @@ export interface Settings {
 /** Who is logged in, or nulls. The avatar is a data URL. */
 export interface Account { uid: string | null; nick: string | null; avatar: string | null }
 
+/**
+ * Whether a framework loads the module, as the module's own app sees it (Activation.kt). STALE: Douyin still runs another build;
+ * UNSUPPORTED: it does not run as 64-bit ARM. Zygisk cannot be seen, so NONE does not mean that nothing loads it.
+ */
+export interface AppStatus {
+  state: "ACTIVE" | "STALE" | "UNSUPPORTED" | "OUT_OF_SCOPE" | "NONE";
+  framework: string | null;
+  api: number | null;
+  iconShown: boolean;
+}
+
 /** A friend or a group, by the id of the conversation. */
 export interface PeerEntry { id: string; name: string; group: boolean; /** 0 without a streak. */ streakDays: number }
 
@@ -174,6 +185,7 @@ export interface Endpoints {
   "module.account.get": [Empty, Account];
   "module.peers.list": [Empty, { peers: PeerEntry[] }];
   "module.device.check": [Empty, DeviceReport];
+  "module.link.open": [{ link: "source" | "channel" }, Empty];
   "module.features.list": [Empty, { features: Feature[] }];
   "module.features.records": [{ id: string }, { records: HistoryEntry[] }];
   "module.features.set": [{ id: string; enabled: boolean }, Feature];
@@ -202,6 +214,8 @@ export interface Endpoints {
   /** A capability; there are more, but the page needs no other yet. */
   "pet.get": [{ peer: Peer }, { foods: Food[] }];
   /** The module's own app only. */
+  "app.status.get": [Empty, AppStatus];
+  "app.icon.set": [{ shown: boolean }, Empty];
   "app.open_host": [Empty, Empty];
   "app.export_apk": [Empty, Empty];
 }
@@ -217,4 +231,4 @@ export interface Methods {
   "cap.call": [{ id: string; input: unknown }, unknown];
 }
 
-export type Notification = "ui.back" | "ui.picturePicked" | "ui.themeChanged" | "ui.insetsChanged" | "i18n.changed" | "config.changed" | "queries.changed";
+export type Notification = "ui.back" | "ui.picturePicked" | "ui.themeChanged" | "ui.insetsChanged" | "i18n.changed" | "config.changed" | "queries.changed" | "status.changed";

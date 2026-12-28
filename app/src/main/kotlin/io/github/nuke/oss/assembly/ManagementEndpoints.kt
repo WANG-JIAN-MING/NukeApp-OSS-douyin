@@ -47,7 +47,8 @@ internal class ManagementEndpoints(
     private val records: (id: String) -> RecordBook,
     private val rescan: () -> Unit,
     private val settings: UiSettings,
-    private val device: () -> Map<String, Any?>,
+    /** Endpoints that need nothing from here. */
+    others: Map<String, Endpoint>,
 ) {
     private val import = ConfigImport(features)
 
@@ -55,8 +56,6 @@ internal class ManagementEndpoints(
         "module.info.get" to read("Version of the module, Douyin and the framework.") { info + mapOf("safeMode" to safeMode) },
         // Not for MCP clients, whose tokens may not cover who the user is.
         "module.account.get" to own(write = false) { account() },
-        // It says how the device is protected, or not.
-        "module.device.check" to own(write = false) { device() },
         "module.peers.list" to own(write = false) { mapOf("peers" to peers()) },
         "module.features.list" to read("Lists the features with their state and options.") { mapOf("features" to features.descriptors.filterNot { it.system }.map(::describe)) },
         // They name friends, so they are not for MCP clients.
@@ -108,11 +107,9 @@ internal class ManagementEndpoints(
             boot.setSafeMode(on)
             mapOf("safeModeNextStart" to on, "restartRequired" to (on != safeMode))
         },
-    ) + settings.endpoints + mcp.endpoints
+    ) + settings.endpoints + mcp.endpoints + others
 
-    fun list(): JSONArray = JSONArray().also { array ->
-        endpoints.forEach { (id, e) -> array.put(JSONObject().put("id", id).put("effect", if (e.write) "WRITE" else "READ")) }
-    }
+    fun list(): JSONArray = endpoints.toJson()
 
     /** Blocks. */
     fun call(id: String, input: JSONObject): JSONObject {

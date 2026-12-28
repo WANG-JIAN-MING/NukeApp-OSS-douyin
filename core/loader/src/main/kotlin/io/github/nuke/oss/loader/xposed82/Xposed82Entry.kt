@@ -23,6 +23,7 @@ class Xposed82Entry internal constructor(
     private val arbiter: (Int) -> EntryArbiter,
     private val backend: () -> HookBackend,
     private val framework: () -> Pair<String, Int>,
+    private val report: (app: ClassLoader, framework: String) -> Unit,
 ) : IXposedHookZygoteInit, IXposedHookLoadPackage {
     constructor() : this(
         LoaderProfiles::application,
@@ -30,6 +31,7 @@ class Xposed82Entry internal constructor(
         { EntryArbiter(LoaderKind.XPOSED82, it) },
         { Xposed82Backend(FrameworkXposed82Driver()) },
         { legacyFrameworkName() to 82 },
+        LoaderProfiles::reportActivation,
     )
 
     private val profile by lazy(profile)
@@ -44,6 +46,7 @@ class Xposed82Entry internal constructor(
     override fun handleLoadPackage(param: XC_LoadPackage.LoadPackageParam) {
         if (attempted || !param.isFirstApplication) return
         val profile = profile
+        if (param.packageName == profile.moduleId) return reportSelf(param)
         if (!profile.hostScope.accepts(param.packageName, param.processName)) return
         attempted = true
         if (!arbiter(pid()).claim()) {
@@ -63,6 +66,15 @@ class Xposed82Entry internal constructor(
                 hooks = backend(),
             ),
         )
+    }
+
+    /** The module's own app is no host. It only learns this way that a framework loads the module. */
+    private fun reportSelf(param: XC_LoadPackage.LoadPackageParam) = try {
+        report(param.classLoader, framework().first)
+    } catch (e: ReflectiveOperationException) {
+        Log.w("xposed82 activation not reported", e)
+    } catch (e: LinkageError) {
+        Log.w("xposed82 activation not reported", e)
     }
 }
 

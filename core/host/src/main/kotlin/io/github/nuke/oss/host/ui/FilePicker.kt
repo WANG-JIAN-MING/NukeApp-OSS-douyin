@@ -15,9 +15,10 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Lets the user choose a file on the screen that Android has for that. Its copy goes into [folder], which holds the last one
- * only. The answer goes to the Activity of Douyin that asked; [hooks] takes it from there before Douyin sees it.
+ * only. The answer goes to the Activity that asked. In one of Douyin's, [hooks] takes it from there before Douyin sees it; one of
+ * the module's own has no hooks and hands it to [take].
  */
-class FilePicker(private val hooks: HookService, private val folder: File, private val background: (() -> Unit) -> Unit) {
+class FilePicker(private val hooks: HookService?, private val folder: File, private val background: (() -> Unit) -> Unit) {
     sealed interface Result {
         class Picked(val file: File) : Result
         data object Cancelled : Result
@@ -34,8 +35,10 @@ class FilePicker(private val hooks: HookService, private val folder: File, priva
 
     /** Main thread. [type] is such as "audio" with a star behind the slash; [done] runs on a background thread. A new call takes the place of one without an answer. */
     fun pick(activity: Activity, type: String, maxBytes: Long, done: (Result) -> Unit) {
-        val answer = answerOf(activity.javaClass)
-        if (watched.add(answer)) hooks.before(answer) { if (take(args[0], args[1], args[2], receiver as Activity)) returnEarly(null) }
+        if (hooks != null) {
+            val answer = answerOf(activity.javaClass)
+            if (watched.add(answer)) hooks.before(answer) { if (take(args[0], args[1], args[2], receiver as Activity)) returnEarly(null) }
+        }
         request = Request(maxBytes, done)
         try {
             activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type), code)
@@ -45,7 +48,8 @@ class FilePicker(private val hooks: HookService, private val folder: File, priva
         }
     }
 
-    private fun take(code: Any?, result: Any?, data: Any?, activity: Activity): Boolean {
+    /** Main thread. What onActivityResult got; false when it was not the answer to a question from here. */
+    fun take(code: Any?, result: Any?, data: Any?, activity: Activity): Boolean {
         val asked = request?.takeIf { code == this.code } ?: return false
         request = null
         val chosen = (data as? Intent)?.data.takeIf { result == Activity.RESULT_OK }

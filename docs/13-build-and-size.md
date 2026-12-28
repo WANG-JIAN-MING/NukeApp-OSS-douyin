@@ -21,6 +21,7 @@
 | Silk-Codec-Android | 1.0.6 |
 | Xposed API | 82（compileOnly） |
 | libxposed API | 102.0.0（compileOnly） |
+| libxposed service | 102.0.0 |
 
 仓库：`google()`、`mavenCentral()`，只对 `de.robv.android.xposed` 组开放的 `https://api.xposed.info/`，以及只对 `Silk-Codec-Android` 开放的 `https://jitpack.io`。`settings.gradle.kts` 设置 `RepositoriesMode.FAIL_ON_PROJECT_REPOS`。
 
@@ -28,7 +29,7 @@
 
 | 类别 | 允许 |
 |---|---|
-| 运行时（进入 APK） | Kotlin 标准库；DexKit（含 `libdexkit.so`）；Silk-Codec-Android（含 `libsilk_codec.so`，只有“评论区发语音替换”使用） |
+| 运行时（进入 APK） | Kotlin 标准库；DexKit（含 `libdexkit.so`）；Silk-Codec-Android（含 `libsilk_codec.so`，只有“评论区发语音替换”使用）；libxposed service（含 interface；仅 `:app`，模块自身 App 用它读取激活状态，不在抖音里使用） |
 | compileOnly | Xposed API 82 与 libxposed API 102（仅 `:core:loader`）；`org.json:json`（纯 JVM 模块编译用，运行时由 Android 提供） |
 | 构建期 | KSP API；Rust 工具链；Node 与 Vite 工具链 |
 | 测试 | JUnit；`com.vaadin.external.google:android-json`（与 Android 行为一致的 org.json，用于 JVM 测试）；`symbol-processing-aa-embeddable` 与 `symbol-processing-common-deps`（KSP 夹具测试） |

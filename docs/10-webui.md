@@ -55,7 +55,7 @@ package-lock ───┘                                         │
 页面与 Kotlin 之间用 JSON-RPC 2.0，与 MCP 保持一致：
 
 - 页面 → Kotlin：WebView 上注册的 `@JavascriptInterface` 对象只有一个方法 `postMessage(json: String)`。
-- Kotlin → 页面：`evaluateJavascript("window.__fqBridge.receive(<json>)")`，用于返回结果和推送通知。
+- Kotlin → 页面：`evaluateJavascript("window.__nukeBridge.receive(<json>)")`，用于返回结果和推送通知。
 - 所有调用都是异步的，Kotlin 侧在工作线程处理，不阻塞 WebView 线程。
 
 | 方法 | 说明 |
@@ -70,7 +70,7 @@ package-lock ───┘                                         │
 
 管理操作（功能开关、配置读写、诊断、重新扫描、MCP 令牌）都是 `module.*` 能力，统一走 `cap.call`，Bridge 不为它们单独加方法。
 
-Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`ui.insetsChanged`、`i18n.changed`、`config.changed`、`query.scanProgress`、`query.scanFinished`。
+Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`ui.insetsChanged`、`i18n.changed`、`config.changed`、`queries.changed`（扫描进度与结果）、`status.changed`（只在模块自身 App 中）。
 
 ## 6. 页面
 
@@ -117,8 +117,20 @@ Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`u
 模块 APK 有一个最小的启动 Activity（`android.app.Activity`，不用 AndroidX），用于 LSPosed 的"模块设置"按钮与桌面图标：
 
 - 加载同一个 `index.html`，`ui.init` 返回 `mode = standalone`。
-- 页面在该模式下只显示：三种加载方式的启用步骤、版本信息、开源许可、"在抖音中打开设置"（见第 2 节备用入口），以及"导出 Zygisk 安装包"（端点 `app.export_apk`：用系统文件选择器把 APK 原始字节保存为 `.zip`，可直接作为 Magisk 模块安装）。
-- 不显示功能与配置，因为它们存放在抖音的数据目录里。
+- 页面在该模式下显示：激活状态、"在抖音中打开设置"（见第 2 节备用入口）、启用步骤、"导出 Zygisk 安装包"（端点 `app.export_apk`：用系统文件选择器把 APK 原始字节保存为 `.zip`，可直接作为 Magisk 模块安装）、外观设置、桌面图标开关、版本、开源许可和项目链接。
+- 不显示功能与配置，因为它们存放在抖音的数据目录里。外观设置也是两份：这里改的只影响这个 App，存在它自己的 `config.json`。
+
+激活状态由 `Activation` 判断，端点是 `app.status.get`，变化时发 `status.changed`：
+
+| 状态 | 条件 |
+|---|---|
+| `ACTIVE` | 经典框架加载了模块（见 [04 第 2 节](04-loaders.md#2-入口元数据)），或 API 102 服务的作用域里有抖音 |
+| `STALE` | 同上，但服务报告抖音的进程里运行的不是当前版本 |
+| `UNSUPPORTED` | 同上，但抖音没有以 64 位 ARM 运行 |
+| `OUT_OF_SCOPE` | 服务已连接，作用域里没有抖音 |
+| `NONE` | 两者都没有。Zygisk 从这里看不到，页面会说明 |
+
+桌面图标是 `activity-alias` `.MainActivityLauncher`，端点 `app.icon.set` 只启用或停用它。`MainActivity` 自己保留 `MODULE_SETTINGS`，所以隐藏后框架管理器仍能打开；没有框架时页面会先提醒，隐藏后只有重新安装才能找回图标。
 
 ## 10. 开发与调试
 

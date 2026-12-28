@@ -1,14 +1,17 @@
 import strings from "virtual:strings";
 import { mount } from "../App";
 import { BridgeFailure, type Bridge } from "../bridge/client";
-import type { Diagnostics, Endpoints, Feature, FeatureOption, Json, LockReason, McpState, Queries, Settings } from "../bridge/protocol";
+import type { AppStatus, Diagnostics, Endpoints, Feature, FeatureOption, Json, LockReason, McpState, Queries, Settings } from "../bridge/protocol";
 
-// A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, alert, caution, and
+// A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, app=<state>, alert, caution, and
 // open=<text>|<text>…, which clicks the topmost button with each text in turn; accent=rrggbb, and picture with blur, dim, card
 // and cardblur for the look.
 const query = new URLSearchParams(location.search);
 const listeners = new Map<string, (params: unknown) => void>();
 const notify = (method: string, params: unknown = {}) => setTimeout(() => listeners.get(method)?.(params));
+
+const state = (query.get("app") ?? "ACTIVE") as AppStatus["state"];
+let app: AppStatus = { state, framework: state === "NONE" ? null : "LSPosed 2.1.0", api: state === "NONE" ? null : 102, iconShown: true };
 
 const base = { hotToggle: true, installed: false, restartRequired: false, hasRecords: false, options: [] as FeatureOption[], reasons: [] as LockReason[] };
 const chain: LockReason[] = [
@@ -159,6 +162,9 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
   "module.mcp.tokens.revoke": ({ id }) => { mcp = { ...mcp, tokens: mcp.tokens.filter((k) => k.id !== id) }; return {}; },
   "module.mcp.tokens.revoke_all": () => { mcp = { ...mcp, tokens: [] }; return {}; },
   "module.mcp.reset": () => (mcp = { ...mcp, damaged: false, enabled: false, running: false, tokens: [] }),
+  "module.link.open": () => ({}),
+  "app.status.get": () => app,
+  "app.icon.set": ({ shown }) => { app = { ...app, iconShown: shown }; return {}; },
   "app.export_apk": () => ({}),
   "app.open_host": () => { throw new BridgeFailure("NOT_FOUND", "The host is not installed"); },
 };
