@@ -40,8 +40,8 @@ class McpHostTest {
 
     private fun call(host: McpHost, id: String, input: JSONObject = JSONObject()) = host.endpoints.getValue(id).run(input)
     private fun listens(port: Int) = try {
-        Socket(InetAddress.getByName("127.0.0.1"), port).close()
-        true
+        // Linux may choose the very port as the local one, and then the socket is connected to itself.
+        Socket(InetAddress.getByName("127.0.0.1"), port).use { it.localPort != port }
     } catch (_: java.io.IOException) {
         false
     }

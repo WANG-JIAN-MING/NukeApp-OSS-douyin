@@ -9,11 +9,20 @@ data class FeatureSettings(val enabled: Boolean? = null, val options: Map<String
 /** The whole of config.json (docs/07 section 7): global settings plus per-feature settings, with a generation. */
 data class ModuleConfig(val generation: Long, val global: Map<String, Any?>, val features: Map<String, FeatureSettings>) {
     val language: UiLanguage get() = UiLanguage.fromKey(global[LANGUAGE_KEY] as? String)
+    val theme: UiTheme get() = UiTheme.entries.firstOrNull { it.key == global[THEME_KEY] } ?: UiTheme.SYSTEM
 
     companion object {
         const val LANGUAGE_KEY = "ui.language"
+        const val THEME_KEY = "ui.theme"
         val EMPTY = ModuleConfig(0, emptyMap(), emptyMap())
     }
+}
+
+/** Values of ui.theme; [night] is null when the system decides. */
+enum class UiTheme(val key: String, val night: Boolean?) {
+    SYSTEM("system", null),
+    LIGHT("light", false),
+    DARK("dark", true),
 }
 
 /** Values of ui.language (docs/03 section 6). */

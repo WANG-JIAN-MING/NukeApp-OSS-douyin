@@ -5,7 +5,6 @@ import io.github.nuke.oss.feature.api.runtime.OptionValues
 import io.github.nuke.oss.host.storage.ConfigCodec
 import io.github.nuke.oss.host.storage.ConfigFormatException
 import io.github.nuke.oss.runtime.config.ModuleConfig
-import io.github.nuke.oss.runtime.config.UiLanguage
 
 /** Export and import of config.json (docs/07 section 7). MCP settings, tokens included, never leave the device. */
 internal class ConfigImport(private val features: FeatureManager) {
@@ -20,8 +19,7 @@ internal class ConfigImport(private val features: FeatureManager) {
         } catch (_: StackOverflowError) {
             throw IllegalArgumentException("Nested too deeply")
         }
-        config.global[ModuleConfig.LANGUAGE_KEY]?.let { language(it) }
-        for (key in listOf(DEVELOPER_MODE_KEY, HAPTICS_KEY)) config.global[key]?.let { require(it is Boolean) { "$key is not a boolean" } }
+        UiSettings.check(config.global)
         val known = features.descriptors.map { it.id }.toSet()
         for ((id, settings) in config.features) {
             // Features and options of another build are kept as they are.
@@ -43,12 +41,4 @@ internal class ConfigImport(private val features: FeatureManager) {
         imported.copy(global = imported.global.filterKeys { !isLocal(it) } + current.global.filterKeys(::isLocal))
 
     private fun isLocal(key: String) = key.startsWith("mcp.")
-
-    companion object {
-        const val DEVELOPER_MODE_KEY = "ui.developer_mode"
-        const val HAPTICS_KEY = "ui.haptics"
-
-        fun language(value: Any?): UiLanguage =
-            requireNotNull(UiLanguage.entries.firstOrNull { it.key == value }) { "Unknown language: $value" }
-    }
 }

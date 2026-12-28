@@ -8,6 +8,8 @@ class UiEnvironment(
     val backend: BridgeBackend,
     /** The module's own; null when they could not be opened. */
     val resources: () -> Resources?,
+    /** Whether the user wants the page dark; null leaves it to the system. */
+    val night: () -> Boolean?,
     val debuggable: Boolean,
     /** Records that the settings could not be opened or closed. */
     val onFailure: (Throwable) -> Unit,

@@ -46,6 +46,7 @@ internal class ManagementEndpoints(
     /** What a feature, by its id, did on its own. */
     private val records: (id: String) -> RecordBook,
     private val rescan: () -> Unit,
+    private val settings: UiSettings,
 ) {
     private val import = ConfigImport(features)
 
@@ -61,8 +62,6 @@ internal class ManagementEndpoints(
         },
         "module.features.set" to write("Switches a feature on or off.", """{"type":"object","properties":{"id":{"type":"string"},"enabled":{"type":"boolean"}},"required":["id","enabled"],"additionalProperties":false}""", run = ::setFeature),
         "module.options.set" to write("Sets an option of a feature; module_features_list shows what it takes.", """{"type":"object","properties":{"id":{"type":"string"},"key":{"type":"string"},"value":{}},"required":["id","key","value"],"additionalProperties":false}""", run = ::setOption),
-        "module.settings.get" to read("Returns the module's settings.") { settings() },
-        "module.settings.set" to write("Changes the module's settings.", """{"type":"object","properties":{"language":{"type":"string"},"developerMode":{"type":"boolean"},"haptics":{"type":"boolean"}},"required":[],"additionalProperties":false}""", run = ::setSettings),
         "module.config.export" to read("Returns the configuration as text.") { mapOf("text" to import.export(config.current)) },
         "module.config.import" to write("Replaces features and settings by an exported configuration.", """{"type":"object","properties":{"text":{"type":"string"}},"required":["text"],"additionalProperties":false}""") { input ->
             val imported = import.parse(input.required<String>("text"))
@@ -83,6 +82,7 @@ internal class ManagementEndpoints(
             // First, so that no token outlives a failure of the rest.
             mcp.reset()
             config.clear()
+            settings.clear()
             failures.clear()
             features.descriptors.forEach { records(it.id).clear() }
             recorder.forget()
@@ -105,7 +105,7 @@ internal class ManagementEndpoints(
             boot.setSafeMode(on)
             mapOf("safeModeNextStart" to on, "restartRequired" to (on != safeMode))
         },
-    ) + mcp.endpoints
+    ) + settings.endpoints + mcp.endpoints
 
     fun list(): JSONArray = JSONArray().also { array ->
         endpoints.forEach { (id, e) -> array.put(JSONObject().put("id", id).put("effect", if (e.write) "WRITE" else "READ")) }
@@ -150,27 +150,6 @@ internal class ManagementEndpoints(
         val d = features.descriptors.firstOrNull { it.id == id } ?: throw BridgeError("NOT_FOUND", "Unknown feature: $id")
         if (d.system) throw BridgeError("FORBIDDEN", "System features cannot be changed: $id")
         return d
-    }
-
-    private fun settings(): Map<String, Any?> = config.current.let {
-        mapOf(
-            "language" to it.language.key,
-            "developerMode" to (it.global[ConfigImport.DEVELOPER_MODE_KEY] == true),
-            "haptics" to (it.global[ConfigImport.HAPTICS_KEY] == true),
-        )
-    }
-
-    private fun setSettings(input: JSONObject): Map<String, Any?> {
-        val changes = buildMap<String, Any?> {
-            if (input.has("language")) put(ModuleConfig.LANGUAGE_KEY, ConfigImport.language(input.opt("language")).key)
-            if (input.has("developerMode")) put(ConfigImport.DEVELOPER_MODE_KEY, input.required<Boolean>("developerMode"))
-            if (input.has("haptics")) put(ConfigImport.HAPTICS_KEY, input.required<Boolean>("haptics"))
-        }
-        if (changes.isNotEmpty()) {
-            config.update { it.copy(global = it.global + changes) }
-            onMain {}
-        }
-        return settings()
     }
 
     private fun clearFailures(input: JSONObject): Map<String, Any?> {
@@ -306,13 +285,6 @@ internal class ManagementEndpoints(
 
     /** Not for MCP: it would take away the token that asked for it. */
     private fun own(write: Boolean, run: (JSONObject) -> Map<String, Any?>) = Endpoint(write, Audience.UI_ONLY, "", NOTHING, run)
-
-    private fun plain(value: Any?): Any? = when (value) {
-        is JSONArray -> (0 until value.length()).map { plain(value.opt(it)) }
-        is JSONObject -> value.keys().asSequence().associateWith { plain(value.opt(it)) }
-        JSONObject.NULL -> null
-        else -> value
-    }
 
     private companion object {
         const val NOTHING = """{"type":"object","additionalProperties":false}"""

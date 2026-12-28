@@ -41,6 +41,8 @@ class SettingsPage(
     private val activity: Activity,
     backend: BridgeBackend,
     assets: AssetManager,
+    /** Whether the user wants it dark; null leaves it to the system. */
+    private val night: () -> Boolean?,
     debuggable: Boolean,
     /** "host" or "standalone", docs/10 section 9. */
     private val mode: String,
@@ -54,6 +56,8 @@ class SettingsPage(
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "nuke-bridge").apply { isDaemon = true } }
     private val web = PageView(activity)
     private val session = BridgeSession(backend, worker, ::evaluate, Host())
+    private var dark = isDark
+    private val removeListener = backend.addListener { method, _ -> if (method == "config.changed") activity.runOnUiThread(::updateTheme) }
 
     @Volatile
     private var insets = JSONObject()
@@ -89,6 +93,7 @@ class SettingsPage(
     override fun close() {
         if (released) return
         released = true
+        removeListener()
         session.close()
         worker.shutdown()
         (web.parent as? ViewGroup)?.removeView(web)
@@ -100,7 +105,7 @@ class SettingsPage(
     }
 
     private val isDark: Boolean
-        get() = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        get() = night() ?: (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
 
     private val theme: String get() = if (isDark) "dark" else "light"
 
@@ -120,6 +125,13 @@ class SettingsPage(
             window.setDecorFitsSystemWindows(false)
         }
         styleBars(window)
+    }
+
+    private fun updateTheme() {
+        if (released || dark == isDark) return
+        dark = isDark
+        styleBars(window)
+        session.notify("ui.themeChanged", JSONObject().put("theme", theme))
     }
 
     private fun styleBars(window: Window) {
@@ -182,9 +194,7 @@ class SettingsPage(
     private inner class PageView(context: Context) : WebView(context) {
         override fun onConfigurationChanged(newConfig: Configuration?) {
             super.onConfigurationChanged(newConfig)
-            if (released) return
-            styleBars(window)
-            session.notify("ui.themeChanged", JSONObject().put("theme", theme))
+            updateTheme()
         }
     }
 

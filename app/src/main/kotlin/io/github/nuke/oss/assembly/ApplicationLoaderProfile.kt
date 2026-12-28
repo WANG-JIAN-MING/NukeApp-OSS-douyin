@@ -225,13 +225,13 @@ class ApplicationLoaderProfile : LoaderProfile {
                     { services.im()?.uid },
                 ) { token -> ModuleTools(endpoints.endpoints).tools(token) }
                 mcp = server
-                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }) { scan.rescan() }
+                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} })
                 queries.listen { backend?.emit("queries.changed") }
                 backend = AppBridgeBackend(
                     endpoints::list, endpoints::call, info, { store.current.language.key },
                     { StringTable.keys.associateWith { Strings.byName(it) } },
                 )
-                UiEnvironment.current = UiEnvironment(backend, { resources.resources }, BuildConfig.DEBUG) {
+                UiEnvironment.current = UiEnvironment(backend, { resources.resources }, { store.current.theme.night }, BuildConfig.DEBUG) {
                     recorder.record(OwnerType.SYSTEM, "system.settings_entry", FailurePhase.STARTUP, it)
                     Log.e("settings_failed", it)
                 }

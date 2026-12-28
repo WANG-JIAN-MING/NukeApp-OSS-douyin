@@ -34,4 +34,12 @@ internal inline fun <reified T> JSONObject.required(key: String): T =
 /** Null when [key] is missing; a value of another type is an error. */
 internal inline fun <reified T> JSONObject.given(key: String): T? = if (has(key)) required<T>(key) else null
 
+/** [value] with org.json's containers as lists and maps. */
+internal fun plain(value: Any?): Any? = when (value) {
+    is JSONArray -> value.values().map(::plain)
+    is JSONObject -> value.keys().asSequence().associateWith { plain(value.opt(it)) }
+    JSONObject.NULL -> null
+    else -> value
+}
+
 internal fun JSONArray.values(): List<Any> = (0 until length()).map(::get)

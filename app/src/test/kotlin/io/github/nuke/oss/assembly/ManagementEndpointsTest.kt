@@ -130,6 +130,8 @@ class ManagementEndpointsTest {
     private val mcpStore = McpStore({ null }, {}, { 0 })
     private val mcp by lazy { McpHost(mcpStore, capabilities, false, "1", { null }, { "5" }, { emptyList() }) }
 
+    private val settings by lazy { UiSettings(config, File(tmp.root, "background")) {} }
+
     private fun records(id: String) = RecordBook(File(tmp.root, "features/$id")) { 5 }
 
     @Test fun clearingTheDataRevokesTokens() {
@@ -198,7 +200,7 @@ class ManagementEndpointsTest {
         endpoints = ManagementEndpoints(
             features, config, failures, recorder, boot, safeMode = false, info = mapOf("buildId" to "b1", "loader" to "XPOSED82"),
             onMain = { it() }, queries = queries, capabilities = capabilities, mcp = mcp,
-            account = { mapOf("uid" to "10001", "nick" to null, "avatar" to null) }, peers = { listOf(mapOf("id" to "7", "name" to "Family", "group" to true)) }, records = ::records, rescan = { rescans++ },
+            account = { mapOf("uid" to "10001", "nick" to null, "avatar" to null) }, peers = { listOf(mapOf("id" to "7", "name" to "Family", "group" to true)) }, records = ::records, rescan = { rescans++ }, settings = settings,
         )
     }
 
@@ -264,7 +266,7 @@ class ManagementEndpointsTest {
         features = FeatureManager(
             listOf(descriptor("misc.on", on = true)), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {})
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {}, settings)
         assertTrue(call("module.options.set", "id" to "misc.on", "key" to "count", "value" to 7).getBoolean("enabled"))
         assertEquals("[\"misc.on\"]", call("module.diagnostics.report").getJSONArray("enabledFeatures").toString())
         val stored = ConfigCodec.decode(File(tmp.root, "config.json").readText())
@@ -289,17 +291,6 @@ class ManagementEndpointsTest {
         assertEquals("INVALID_ARGUMENT", code("module.settings.set", "language" to "fr"))
         assertEquals("INVALID_ARGUMENT", code("module.failures.clear", "ownerType" to "NOPE"))
         assertFalse(File(tmp.root, "config.json").exists())
-    }
-
-    @Test fun settingsRoundTrip() {
-        call("module.settings.set", "language" to "zh-Hant", "developerMode" to true)
-        val s = call("module.settings.get")
-        assertEquals("zh-Hant", s.getString("language"))
-        assertTrue(s.getBoolean("developerMode"))
-        assertFalse("vibrating is off until the user wants it", s.getBoolean("haptics"))
-        assertTrue(call("module.settings.set", "haptics" to true).getBoolean("haptics"))
-        call("module.settings.set", "developerMode" to false)
-        assertEquals("zh-Hant", call("module.settings.get").getString("language"))
     }
 
     @Test fun theAccountIsForThePageOnly() {
@@ -356,12 +347,13 @@ class ManagementEndpointsTest {
         recorder.record(OwnerType.SYSTEM, "s", FailurePhase.STARTUP, RuntimeException())
         boot.setSafeMode(true)
         val old = File(tmp.root, "config.json.corrupt-1").apply { writeText("x") }
+        val background = File(tmp.root, "background").apply { writeText("x") }
         call("module.data.clear")
         assertEquals(emptyMap<String, Any?>(), config.current.global)
         assertFalse(features.state("misc.x").installed)
         assertEquals(0, failures.all().size)
         assertFalse(boot.peek().safeMode)
-        assertFalse(old.exists())
+        assertFalse(old.exists() || background.exists())
         assertEquals(1, rescans)
     }
 
@@ -391,7 +383,7 @@ class ManagementEndpointsTest {
         features = FeatureManager(
             listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {})
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {}, settings)
         val x = call("module.features.list").getJSONArray("features").getJSONObject(0)
         assertEquals("LOCKED_QUERY", x.getString("status"))
         assertEquals(2, x.getJSONArray("reasons").length())
@@ -417,7 +409,7 @@ class ManagementEndpointsTest {
         features = FeatureManager(
             listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {})
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {}, settings)
         assertEquals("[\"q.Below\",\"q.Lost\"]", call("module.diagnostics.report").getJSONArray("features").getJSONObject(0).getJSONArray("reasons").toString())
     }
 
@@ -446,7 +438,7 @@ class ManagementEndpointsTest {
         assertEquals("WRITE", effects["module.config.import"])
         assertEquals("READ", effects["module.account.get"])
         assertEquals("READ", effects["module.peers.list"])
-        assertEquals(26, effects.size)
+        assertEquals(28, effects.size)
     }
 }
 

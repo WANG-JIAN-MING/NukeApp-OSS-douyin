@@ -18,7 +18,7 @@ internal class SettingsDialog(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val assets = checkNotNull(environment.resources()) { "Module resources are unavailable" }.assets
-        val created = SettingsPage(activity, environment.backend, assets, environment.debuggable, "host", window!!, pictures, ::dismiss)
+        val created = SettingsPage(activity, environment.backend, assets, environment.night, environment.debuggable, "host", window!!, pictures, ::dismiss)
         page = created
         setContentView(created.view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
