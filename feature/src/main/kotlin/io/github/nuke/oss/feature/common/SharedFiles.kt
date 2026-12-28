@@ -41,7 +41,8 @@ internal fun Context.saveMedia(file: File, type: MediaType, folder: String) {
         return insert(collection, "$parent/douyin/$folder", name, type.mime) { out -> file.inputStream().use { it.copyTo(out) } }
     }
     @Suppress("DEPRECATION") // Android 10 brought what replaces it.
-    val place = File(Environment.getExternalStoragePublicDirectory(parent), "douyin/$folder")
+    val shared: File? = Environment.getExternalStoragePublicDirectory(parent)
+    val place = File(shared ?: throw IOException("There is no shared storage"), "douyin/$folder")
     if (!place.isDirectory && !place.mkdirs()) throw IOException("Cannot create $place")
     val copy = File(place, name)
     try {

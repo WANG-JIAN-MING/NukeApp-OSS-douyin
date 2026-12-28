@@ -8,7 +8,6 @@ import io.github.nuke.oss.query.defs.CommentQueries
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -111,8 +110,8 @@ class SaveMediaTest {
                 scope.call(save, 0, receiver = Entry(Subject(comment), activity))
                 return scope.toasts.last()
             }
-            // The fake of Android stores nothing, but the file got that far.
-            assertNotEquals("The format is unknown", message(Comment(Voice("""{"video_list":[{"main_url":"$url"}]}"""))))
+            // android.jar has no storage, but the file got that far.
+            assertEquals("There is no shared storage", message(Comment(Voice("""{"video_list":[{"main_url":"$url"}]}"""))))
             assertEquals("The format is unknown", message(Comment(emoji = Sticker(Urls(listOf(url)), null))))
         } finally {
             server.stop(0)
