@@ -1,0 +1,3 @@
+# Host package prefixes, one per line. Single source for checkBoundaries, checkApkContents and HybridClassLoader (generated HOST_PREFIXES).
+com.ss.
+com.bytedance.

@@ -11,7 +11,7 @@ updates:
       include: scope
 
   - package-ecosystem: cargo
-    directory: /apps/patcher/src/main/rust
+    directory: /native/zygisk
     target-branch: dev
     schedule:
       interval: weekly
@@ -21,7 +21,27 @@ updates:
       include: scope
 
   - package-ecosystem: cargo
-    directory: /apps/module/src/main/rust
+    directory: /native/guard
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: cargo
+    directory: /native/risk
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: npm
+    directory: /ui/web
     target-branch: dev
     schedule:
       interval: weekly

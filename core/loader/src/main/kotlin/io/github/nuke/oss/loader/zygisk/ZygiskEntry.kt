@@ -1,76 +1,104 @@
 package io.github.nuke.oss.loader.zygisk
 
+import android.app.Instrumentation
+import android.content.Context
+import android.os.Process
 import android.util.Log
-import io.github.nuke.oss.core.*
 import io.github.nuke.oss.backend.lsplant.JniLsplantDriver
 import io.github.nuke.oss.backend.lsplant.LsplantBackend
+import io.github.nuke.oss.loader.EntryEnv
 import io.github.nuke.oss.loader.LoaderProfiles
-import io.github.nuke.oss.runtime.HostPaths
-import java.util.UUID
+import io.github.nuke.oss.runtime.hook.BackendBinding
+import io.github.nuke.oss.runtime.hook.BackendCallbacks
+import io.github.nuke.oss.runtime.hook.BackendFrame
+import io.github.nuke.oss.runtime.hook.HookBackend
+import io.github.nuke.oss.runtime.hook.InvocationToken
+import io.github.nuke.oss.runtime.hook.Outcome
+import io.github.nuke.oss.runtime.loader.EntryArbiter
+import io.github.nuke.oss.runtime.loader.LoaderKind
+import io.github.nuke.oss.runtime.loader.LoaderProfile
+import io.github.nuke.oss.runtime.loader.ModuleArtifact
+import java.io.File
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
 
-// Native registers this payload's JNI methods before invoking this entry, after specialize.
+/** The module's own log has no output before the profile runs. */
+private const val TAG = "NukeApp-OSS/Zygisk"
+
+/** Zygisk entry, called by name from native/zygisk/src/jni.rs after the process was specialized (docs/04 section 6). */
 object ZygiskEntry {
-    // Zygote redirects System.out/err to logcat only after specialization returns to Java, so log directly.
-    private const val TAG = "NukeApp-OSS/Zygisk"
-    private var bootstrap: ZygiskBootstrap? = null
-
-    // Native passes the nice name it already matched against the app data directory. /proc/self/cmdline
-    // cannot be used here: it still names the zygote until Java sets argv0 after nativeForkAndSpecialize.
-    // nativeDirectory is where native wrote the package's libraries for this process, or null when it had none.
-    @JvmStatic @Synchronized fun bootstrap(processName: String, nativeDirectory: String?) {
-        if (bootstrap != null) return
-        try {
-            start(processName, nativeDirectory)
-        } catch (error: Throwable) {
-            Log.e(TAG, "zygisk_bootstrap_failed process=$processName", error)
-            throw error
-        }
+    /** [artifactDir] holds module.apk and the native libraries. Returns null or what went wrong, for the start record,
+     * which the diagnostics report contains: no paths or messages of others. */
+    @JvmStatic
+    fun bootstrap(processName: String, artifactDir: String): String? = try {
+        val newApplication = Instrumentation::class.java.getDeclaredMethod(
+            "newApplication", ClassLoader::class.java, String::class.java, Context::class.java,
+        )
+        ZygiskBootstrap(
+            LoaderProfiles.application(), EntryArbiter(LoaderKind.ZYGISK, Process.myPid()),
+            JniLsplantDriver::initialize, { LsplantBackend(JniLsplantDriver).also(::keepFromBeingInlined) }, newApplication,
+        ).start(processName, artifactDir)
+    } catch (t: Throwable) {
+        Log.e(TAG, "The entry failed", t)
+        t.javaClass.name
     }
 
-    private fun start(processName: String, nativeDirectory: String?) {
-        val processClass = Class.forName("android.os.Process")
-        val pid = processClass.getMethod("myPid").invoke(null) as Int
-        val uid = processClass.getMethod("myUid").invoke(null) as Int
-        val profile = LoaderProfiles.application()
-        // A child process is named <package>:<suffix>; the profile decides which of them are in scope.
-        val packageName = processName.substringBefore(':')
-        check(profile.isTargetProcess(packageName, processName)) { "Process is outside the host scope" }
-        val contextClass = Class.forName("android.content.Context")
-        val instrumentation = Class.forName("android.app.Instrumentation")
-        // This public lifecycle method completes Application.attach before returning.
-        val createApplication = instrumentation.getMethod(
-            "newApplication", ClassLoader::class.java, String::class.java, contextClass,
-        )
-        val getLoader = contextClass.getMethod("getClassLoader")
-        val getPackage = contextClass.getMethod("getPackageName")
-        val getApplicationInfo = contextClass.getMethod("getApplicationInfo")
-        val instance = ZygiskBootstrap(
-            profile,
-            ProcessIdentity(pid, uid, processName, packageName),
-            BuildIdentity(profile.applicationId, profile.buildId, UUID.randomUUID().toString()),
-            LsplantBackend(), JniLsplantDriver::initialize, profile.createBootstrap(),
-            Logger { Log.i(TAG, it) },
-            {
-                check(getPackage.invoke(it) == packageName) { "Unexpected host Context package" }
-                getLoader.invoke(it) as ClassLoader
-            },
-            {
-                val info = getApplicationInfo.invoke(it) as android.content.pm.ApplicationInfo
-                HostPaths(info.dataDir, info.sourceDir)
-            },
-            prepareNatives = { context ->
-                // The libraries come from the package itself; the installed APK is looked up only for the signature check.
+    /** ART may have compiled Instrumentation's short methods into those that call them, where no Hook sees the call. */
+    private fun keepFromBeingInlined(backend: HookBackend) = try {
+        Class.forName("android.app.LoadedApk").declaredMethods.filter { it.name.startsWith("makeApplication") }.forEach { backend.deoptimize(it) }
+    } catch (e: Exception) {
+        Log.w(TAG, "The callers of newApplication cannot be deoptimized", e)
+    }
+}
+
+/** The process has no class loader of the host yet; the first call of [newApplication] brings it. */
+internal class ZygiskBootstrap(
+    private val profile: LoaderProfile,
+    private val arbiter: EntryArbiter,
+    private val initialize: () -> String?,
+    private val backend: () -> HookBackend,
+    private val newApplication: Method,
+) {
+    fun start(processName: String, artifactDir: String): String? {
+        if (!profile.hostScope.accepts(processName)) return "process is out of scope"
+        if (!arbiter.claim()) return "process is claimed by another entry"
+        initialize()?.let { return it }
+        val hooks = backend()
+        var binding: BackendBinding? = null
+        binding = hooks.attach(newApplication, object : BackendCallbacks {
+            override fun around(frame: BackendFrame, proceed: (Array<Any?>) -> Outcome): Outcome {
+                // The profile hooks the same method, and a target takes one attachment.
+                binding?.retire()
                 try {
-                    ModuleNativeLibraries.attach(checkNotNull(ZygiskEntry::class.java.classLoader), nativeDirectory, Logger { Log.i(TAG, it) })
-                } catch (error: Exception) {
-                    Log.i(TAG, "zygisk_natives_unavailable ${error.javaClass.name}: ${error.message}")
+                    profile.onLoaderReady(env(processName, artifactDir, frame.arguments[0] as ClassLoader, hooks))
+                } catch (t: Throwable) {
+                    Log.e(TAG, "The module did not start", t)
                 }
-                ModuleNativeLibraries.installedApk(context as android.content.Context, profile.applicationId, profile.buildId)
-            },
-            exemptHiddenApis = { HiddenApiExemptions.apply(Logger { Log.i(TAG, it) }) },
-        )
-        bootstrap = instance
-        if (instance.start(createApplication)) Log.i(TAG, "zygisk_started process=$processName")
-        else Log.i(TAG, "zygisk_inactive process=$processName")
+                // Called anew rather than proceeded with, so that the profile's Hooks see this call.
+                return try {
+                    Outcome.Returned(newApplication.invoke(frame.receiver, *frame.arguments))
+                } catch (e: InvocationTargetException) {
+                    Outcome.Thrown(e.targetException)
+                } finally {
+                    // native/zygisk/src/starts.rs counts the starts that do not get here.
+                    File(artifactDir, "starts-$processName").delete()
+                }
+            }
+
+            override fun enter(frame: BackendFrame): InvocationToken = error("LSPlant has a call chain")
+            override fun exit(frame: BackendFrame, token: InvocationToken) = error("LSPlant has a call chain")
+        })
+        return null
     }
+
+    private fun env(process: String, artifactDir: String, host: ClassLoader, hooks: HookBackend) = EntryEnv(
+        kind = LoaderKind.ZYGISK,
+        frameworkName = "Zygisk/LSPlant",
+        frameworkApi = 0,
+        processName = process,
+        hostClassLoader = host,
+        moduleClassLoader = ZygiskBootstrap::class.java.classLoader!!,
+        artifact = ModuleArtifact("$artifactDir/module.apk", profile.buildId, artifactDir),
+        hooks = hooks,
+    )
 }

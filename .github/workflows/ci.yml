@@ -50,7 +50,7 @@ jobs:
         run: node --test .github/scripts/intake.test.cjs
 
   build:
-    name: Verify (Release)
+    name: Check
     runs-on: ubuntu-latest
     timeout-minutes: 60
     if: ${{ !startsWith(github.event.head_commit.message, '[skip ci]') }}
@@ -68,13 +68,10 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.13113456" "cmake;4.1.2"
+            "platforms;android-37.0" "ndk;29.0.14206865" "cmake;4.1.2"
 
-      - name: Install Rust 1.90.0
-        run: |
-          rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy \
-            --target aarch64-linux-android --target x86_64-linux-android
-          python3 tools/build_rust.py --check
+      - name: Install Rust 1.101.0
+        run: rustup toolchain install 1.101.0 --profile minimal --component clippy --target aarch64-linux-android
 
       - name: Cache pinned native sources
         uses: actions/cache@v6
@@ -83,10 +80,10 @@ jobs:
             build/native/deps
             ~/.cargo/registry
             ~/.cargo/git
-          key: deps-${{ hashFiles('apps/module/src/main/cpp/dependencies.lock.json', 'apps/*/src/main/rust/Cargo.lock', 'apps/patcher/lspatch.lock.json') }}
+          key: deps-${{ hashFiles('native/third_party.lock.json', 'native/*/Cargo.lock') }}
 
-      # Only a push has the release key. A pull request builds an unsigned Release, which is all a fork can get. The key
-      # goes into the ignored local.properties on the runner, where the build already reads it, and is never printed.
+      # Only a push has the release key. A pull request builds the debug APK, which is all a fork can get: a release refuses
+      # to run with another key. The key goes into the ignored local.properties, where the build reads it, and is never printed.
       - name: Restore the release key
         if: ${{ github.event_name == 'push' }}
         env:
@@ -110,29 +107,48 @@ jobs:
             echo "signing.keyPassword=$KEY_PASSWORD"
           } >> local.properties
 
-      - name: Verify
-        run: ./gradlew verifyRelease --max-workers=1 --console=plain
+      - name: Check
+        run: ./gradlew check :app:assembleDebug --console=plain
 
-      - name: Show APK checksums
-        if: success()
+      - name: Build the release APK
+        if: ${{ github.event_name == 'push' }}
         run: |
-          {
-            echo "### Release APKs"
-            echo "| APK | SHA-256 |"
-            echo "| :-- | :-- |"
-            for apk in apps/module/build/outputs/apk/release/*.apk apps/patcher/build/outputs/apk/release/*.apk; do
-              echo "| $(basename "$apk") | $(sha256sum "$apk" | cut -d' ' -f1) |"
-            done
-          } >> "$GITHUB_STEP_SUMMARY"
+          ./gradlew :app:assembleRelease :app:apkSizeReport --console=plain
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/NukeApp-OSS.apk
+          cat app/build/reports/apk-size.md >> "$GITHUB_STEP_SUMMARY"
+          printf '\nSHA-256: `%s`\n' "$(sha256sum dist/NukeApp-OSS.apk | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload Release APKs
-        if: success()
+      # The LGPL parts of the native library must stay replaceable (docs/04 section 7).
+      - name: Export what linking again needs
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          python3 tools/build_native.py --offline --export-relink "$RUNNER_TEMP/relink"
+          tar -C "$RUNNER_TEMP" -cJf dist/relink.tar.xz relink
+
+      - name: Upload the release
+        if: ${{ github.event_name == 'push' }}
         uses: actions/upload-artifact@v7
         with:
-          name: release-apks
-          path: |
-            apps/module/build/outputs/apk/release/*.apk
-            apps/patcher/build/outputs/apk/release/*.apk
+          name: release
+          path: dist/
+          if-no-files-found: error
+
+      # Stack traces of a release can be read only with the mapping of the same build id (docs/13 section 3).
+      - name: Upload the mapping
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mapping
+          path: mapping/
+          if-no-files-found: error
+
+      - name: Upload the debug APK
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
       - name: Upload reports
@@ -145,7 +161,7 @@ jobs:
             **/build/test-results/**
           if-no-files-found: ignore
 
-  # Publishes the signed Release APKs of a v* tag as a GitHub release, after the build job has verified that commit. A tag
+  # Publishes the signed release APK of a v* tag as a GitHub release, after the build job has verified that commit. A tag
   # containing a hyphen (v1.0.0-beta.1) is a prerelease.
   release:
     name: GitHub release
@@ -162,18 +178,17 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: release-apks
-          path: apks
+          name: release
+          path: assets
 
       - name: Write the release notes
         run: python3 .github/scripts/release.py markdown "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
 
-      - name: Collect the APKs and their checksums
+      - name: Write the checksums
         run: |
-          mkdir assets
-          find apks -name '*.apk' -exec mv {} assets/ \;
-          (cd assets && sha256sum *.apk > SHA256SUMS)
-          cat assets/SHA256SUMS
+          cd assets
+          sha256sum * | tee "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" .
 
       - uses: softprops/action-gh-release@v3
         with:
@@ -182,8 +197,8 @@ jobs:
           files: assets/*
           prerelease: ${{ contains(github.ref_name, '-') }}
 
-  # Posts the published release to the CI channel: its notes as the caption of its signed APKs. Only a v* tag gets here,
-  # never a branch push. Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID. The APKs are far below the 50 MB the cloud Bot
+  # Posts the published release to the CI channel: its notes as the caption of its signed APK. Only a v* tag gets here,
+  # never a branch push. Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID. The APK is far below the 50 MB the cloud Bot
   # API accepts, so no local Bot API server is needed.
   telegram:
     name: Post to Telegram
@@ -197,11 +212,11 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: release-apks
-          path: apks
+          name: release
+          path: assets
 
       - name: Send
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python3 .github/scripts/release.py telegram "$GITHUB_REF_NAME" --send apks
+        run: python3 .github/scripts/release.py telegram "$GITHUB_REF_NAME" --send assets

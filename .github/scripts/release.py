@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Release notes of a v* tag: the commits since the previous v* tag, what each APK is for and the compare link. CI writes
-# them as Markdown for the GitHub release and posts them to Telegram with the APKs. Runs inside a full clone with tags.
+# Release notes of a v* tag: the commits since the previous v* tag, what the APK is for and the compare link. CI writes
+# them as Markdown for the GitHub release and posts them to Telegram with the APK. Runs inside a full clone with tags.
 import argparse
 import glob
 import json
@@ -10,9 +10,8 @@ import sys
 
 PRODUCT = "NukeApp-OSS"
 INSTALL = [
-    ("module-release.apk", "the module. Install it and enable it in an Xposed framework with Douyin in scope, "
-                           "or rename a copy to .zip and flash it in a root manager for Zygisk."),
-    ("patcher-release.apk", "NukePatcher. Embeds the module into a Douyin APK for use without root."),
+    ("NukeApp-OSS.apk", "the module. Install it and enable it in an Xposed framework with Douyin in scope, "
+                        "or rename a copy to .zip and flash it in a root manager for Zygisk."),
 ]
 # A Telegram caption holds at most 1024 characters.
 CAPTION_LIMIT = 1024
@@ -40,7 +39,7 @@ def markdown(tag):
     lines += [f"- {subject} ({sha})" for sha, subject in commits]
     lines += ["", "## Install", ""]
     lines += [f"- **`{name}`**: {text}" for name, text in INSTALL]
-    lines += ["", "Check the APKs against `SHA256SUMS`.", "", f"**Full changelog:** {changelog}"]
+    lines += ["", "Check the APK against `SHA256SUMS`. `relink.tar.xz` holds what linking the native library again needs (LGPL-3.0).", "", f"**Full changelog:** {changelog}"]
     return "\n".join(lines) + "\n"
 
 

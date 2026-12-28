@@ -1,23 +1,15 @@
 pluginManagement {
-    // KSP publishes no plugin marker for this version, so the plugin ID is mapped to its artifact, as in NukeApp.
-    resolutionStrategy {
-        eachPlugin {
-            if (requested.id.id == "com.google.devtools.ksp") {
-                useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:${requested.version}")
-            }
-        }
-    }
+    includeBuild("build-logic")
     repositories {
-        maven("https://maven.aliyun.com/repository/google")
         google()
         mavenCentral()
         gradlePluginPortal()
     }
 }
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven("https://maven.aliyun.com/repository/google")
         google()
         mavenCentral()
         maven("https://api.xposed.info/") {
@@ -28,5 +20,24 @@ dependencyResolutionManagement {
         }
     }
 }
+
 rootProject.name = "NukeApp-OSS"
-include(":apps:module", ":apps:patcher", ":core:runtime", ":core:script", ":core:loader", ":core:designsystem", ":core:hook-ksp")
+
+include(
+    ":core:runtime",
+    ":core:loader",
+    ":core:host",
+    ":i18n",
+    ":query",
+    ":protocol:codec",
+    ":protocol:transport",
+    ":capability:api",
+    ":capability:runtime",
+    ":capability:impl",
+    ":feature:api",
+    ":feature",
+    ":mcp",
+    ":ui",
+    ":ksp",
+    ":app",
+)
