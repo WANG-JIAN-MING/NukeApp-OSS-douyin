@@ -35,17 +35,17 @@ object ProgressTime : FeatureEntry {
         check(move.isNotEmpty()) { "No progress bar can be found" }
         val added = AddedViews(this)
         var bar = WeakReference<Any>(null)
-        var label: TextView? = null
+        var label = WeakReference<TextView>(null)
         after(*move.toTypedArray()) {
             val moved = receiver as? View ?: return@after
             if (bar.get() === moved || Looper.myLooper() != Looper.getMainLooper()) return@after
-            label = labelOf(moved, added) ?: return@after
+            label = WeakReference(labelOf(moved, added) ?: return@after)
             bar = WeakReference(moved)
         }
         watchProgress { _, position, length ->
             if (length <= 0) return@watchProgress
             val text = "${clockText(position)}/${clockText(length)}"
-            post { label?.let { if (it.text.toString() != text) it.text = text } }
+            post { label.get()?.let { if (it.text.toString() != text) it.text = text } }
         }
     }
 

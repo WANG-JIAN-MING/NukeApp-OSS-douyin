@@ -18,7 +18,6 @@ import io.github.nuke.oss.capability.spec.reward.ClaimSparks
 import io.github.nuke.oss.feature.FakeScope
 import io.github.nuke.oss.feature.common.DayBook
 import io.github.nuke.oss.feature.common.Today
-import io.github.nuke.oss.feature.common.friendOf
 import io.github.nuke.oss.feature.common.repeatedly
 import io.github.nuke.oss.host.storage.RecordBook
 import io.github.nuke.oss.query.Query
@@ -76,11 +75,6 @@ class AutomationTest {
         fun today(now: String) = Today(Instant.parse(now).toEpochMilli(), 19, 30, zone)
         assertEquals(listOf(false, true), listOf("2030-03-01T11:29:59Z", "2030-03-01T11:30:00Z").map { today(it).isReached })
         assertEquals("a new day in that zone", 1L, today("2030-03-01T16:00:00Z").day - today("2030-03-01T15:59:59Z").day)
-    }
-
-    @Test fun conversationsWithFriends() {
-        assertEquals(listOf("2", "2"), listOf(friendOf("0:1:1:2", "1"), friendOf("0:1:2:1", "1")))
-        for (id in listOf("0:1:2:3", "0:1:1:1", "7001", "1:2", "")) assertNull(id, friendOf(id, "1"))
     }
 
     @Test fun daysAreRemembered() {
@@ -325,6 +319,32 @@ class AutomationTest {
         account = "7"
         round()
         assertEquals("not all when none is of this account", 2, requests.size)
+    }
+
+    @Test fun oneFriendDoesNotKeepSparksFromTheOthers() {
+        val asked = ArrayList<String>()
+        var broken = setOf("0:1:1:2", "0:1:1:3", "0:1:1:5")
+        answers { request -> (request as ClaimRequest).peer!!.id.let { asked += it; if (it in broken) error(ErrorCode.NOT_READY) else report(1) } }
+        fun round() = with(AutoSparks) { scope.round { time } }
+        scope.values[AutoSparks.friends] = (2..6).map { "0:1:1:$it" }
+        at(1, 21)
+        repeat(2) { assertEquals(60_000L, round()) }
+        assertEquals((2..6).map { "0:1:1:$it" }, asked)
+        assertEquals("DONE", RecordBook(scope.folder).all().single().outcome.name)
+        assertEquals("those without an answer are counted", true, shown().first().contains("4, 2, 9"))
+        at(2, 21)
+        asked.clear()
+        broken = (3..6).mapTo(HashSet()) { "0:1:1:$it" }
+        assertEquals("nothing gets through any more", 600_000L, round())
+        assertEquals((2..5).map { "0:1:1:$it" }, asked)
+        broken = emptySet()
+        assertEquals(60_000L, round())
+        assertEquals("later all of them are asked", 4 + 5, asked.size)
+        // Of all friends it is enough that some could be read.
+        scope.values.clear()
+        at(3, 21)
+        answers { request -> if ((request as ClaimRequest).skip == 0) CapResult.Ok(ClaimReport(9, 4, 1, 2, 1, 1, 1, 1, emptyList())) else error(ErrorCode.NOT_READY) }
+        assertEquals(60_000L, round())
     }
 
     // Pets

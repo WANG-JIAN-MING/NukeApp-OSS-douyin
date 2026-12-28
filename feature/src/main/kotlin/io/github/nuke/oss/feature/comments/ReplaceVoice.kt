@@ -84,7 +84,11 @@ object ReplaceVoice : FeatureEntry {
             val now = System.currentTimeMillis()
             sent.listFiles()?.filter { it.lastModified() < now - KEEP_MS }?.forEach(File::delete)
             val sound = File(sent, "$now.m4a")
-            sound to VoiceFile.toM4a(result.file, sound)
+            try {
+                sound to VoiceFile.toM4a(result.file, sound)
+            } finally {
+                result.file.delete()
+            }
         }
     }
 }

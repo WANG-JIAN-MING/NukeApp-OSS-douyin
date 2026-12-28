@@ -13,6 +13,7 @@ import io.github.nuke.oss.feature.common.SHARE_ACTION
 import io.github.nuke.oss.feature.common.addShareAction
 import io.github.nuke.oss.feature.common.choose
 import io.github.nuke.oss.feature.common.colorOf
+import io.github.nuke.oss.feature.common.onCloseUi
 import io.github.nuke.oss.host.ui.FilePicker
 import io.github.nuke.oss.i18n.R
 import io.github.nuke.oss.i18n.Strings
@@ -24,6 +25,8 @@ import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.annotation.Requires
 import io.github.nuke.oss.runtime.hook.Outcome
 import java.io.File
+import java.util.Collections
+import java.util.WeakHashMap
 
 /** Lets the video show through the comments, or a picture of the user's, and gives their text another colour. */
 @Feature(id = "comments.panel_look", category = Category.COMMENTS, hotToggle = true)
@@ -45,9 +48,13 @@ object PanelLook : FeatureEntry {
         val make = queries.clazz(CommentQueries.ListPage).declaredMethods.single {
             it.name == "onCreateView" && !it.isSynthetic && it.parameterTypes.contentEquals(arrayOf(LayoutInflater::class.java, ViewGroup::class.java, Bundle::class.java))
         }
+        val shown = PictureFile(picture)
+        val styles = Collections.newSetFromMap(WeakHashMap<CommentStyle, Boolean>())
+        onCloseUi { styles.forEach(CommentStyle::stop) }
         after(make) {
             val page = (outcome as? Outcome.Returned)?.value as? View ?: return@after
-            CommentStyle(page, config[transparent], colorOf(config[textColor]), picture.takeIf { config[background] && it.isFile }).keepUp()
+            val behind = if (config[background]) shown.get(page.resources.displayMetrics) else null
+            CommentStyle(page, config[transparent], colorOf(config[textColor]), behind).also(styles::add).keepUp()
         }
         if (SHARE_ACTION.all(::isAvailable)) {
             val picker = FilePicker(hooks, File(folder, "picked"), ::background)

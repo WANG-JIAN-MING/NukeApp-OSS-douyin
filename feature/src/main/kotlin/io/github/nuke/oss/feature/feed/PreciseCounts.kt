@@ -9,20 +9,19 @@ import io.github.nuke.oss.query.defs.AppQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Optional
-import io.github.nuke.oss.runtime.annotation.Requires
 import io.github.nuke.oss.runtime.hook.arg
 
 /** Shows whole numbers where Douyin rounds them. */
 @Feature(id = "feed.precise_counts", category = Category.FEED, hotToggle = true)
-@Requires(queries = [AppQueries.RoundCount::class])
-@Optional(queries = [AppQueries.ShowRoomViewers::class, AppQueries.ShowViewers::class])
+@Optional(queries = [AppQueries.RoundCount::class, AppQueries.ShowRoomViewers::class, AppQueries.ShowViewers::class])
 object PreciseCounts : FeatureEntry {
 
     val counts = boolOption(true)
     val viewers = boolOption(true)
 
     override fun FeatureScope.install() {
-        before(*queries.methods(AppQueries.RoundCount).toTypedArray()) { if (config[counts]) returnEarly(arg<Long>(0).toString()) }
+        check(listOf(AppQueries.RoundCount, AppQueries.ShowRoomViewers, AppQueries.ShowViewers).any(::isAvailable)) { "None of the numbers can be found" }
+        if (isAvailable(AppQueries.RoundCount)) before(*queries.methods(AppQueries.RoundCount).toTypedArray()) { if (config[counts]) returnEarly(arg<Long>(0).toString()) }
         if (isAvailable(AppQueries.ShowRoomViewers)) before(AppQueries.ShowRoomViewers) { if (config[viewers]) args[0]?.let(::correct) }
         if (isAvailable(AppQueries.ShowViewers)) {
             before(AppQueries.ShowViewers) {

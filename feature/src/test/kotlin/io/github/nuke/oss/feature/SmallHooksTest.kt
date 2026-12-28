@@ -83,6 +83,9 @@ class SmallHooksTest {
         var shown: Any? = null
         scope.call(episodes, Collections.unmodifiableList(listOf(Episode(true), null)), true) { shown = it[0]; null }
         assertEquals("a fixed list is replaced", listOf(null), shown)
+        val (x, y) = List(2) { Episode(false) }
+        scope.call(episodes, java.util.Arrays.asList(Episode(true), x, y), true) { shown = it[0]; null }
+        assertEquals("also one of a fixed length", listOf(x, y), shown)
         scope.runs(episodes, null, true)
     }
 

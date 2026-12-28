@@ -12,6 +12,7 @@ import io.github.nuke.oss.query.defs.ChatScreenQueries
 import io.github.nuke.oss.runtime.hook.Outcome
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
+import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.Collections
 import java.util.WeakHashMap
@@ -53,34 +54,37 @@ private fun viewOf(holder: Any): View? = Members.fieldOrNull(holder, "itemView")
  * follows it a little later.
  */
 internal class RowMessages(private val messages: ObjectSearch) {
-    private val readers = ConcurrentHashMap<Class<*>, List<(Any) -> List<*>?>>()
+    private val shapes = ConcurrentHashMap<Class<*>, Shape>()
 
     /** [count] is the number of rows, where the adapter tells it. */
     fun at(store: Any, position: Int, count: Int?): Any? {
-        val lists = readers.getOrPut(store.javaClass) { readersOf(store.javaClass) }.mapNotNull { it(store) }
-        fun find(lists: List<List<*>>) = lists.firstNotNullOfOrNull { list -> messages.find(list.getOrNull(list.size - 1 - position)) }
-        return find(lists.filter { it.size == count }) ?: find(lists)
+        fun find(lists: Sequence<List<*>>) = lists.firstNotNullOfOrNull { list -> messages.find(list.getOrNull(list.size - 1 - position)) }
+        return find(listsOf(store).filter { it.size == count }) ?: find(listsOf(store))
     }
 
-    /** Only fields one object deeper: whatever is there may do work when it is asked. */
-    private fun readersOf(type: Class<*>): List<(Any) -> List<*>?> {
-        val getters = parents(type).flatMap { it.declaredMethods.asSequence() }
-            .filter { it.parameterCount == 0 && !Modifier.isStatic(it.modifiers) && List::class.java.isAssignableFrom(it.returnType) }
-            .onEach { it.isAccessible = true }.map { getter -> { store: Any -> getter.invoke(store) as? List<*> } }
-        val fields = fieldsOf(type)
-        val own = fields.filter(::isList).map { field -> { store: Any -> field.get(store) as? List<*> } }
-        val held = fields.filter { !isList(it) && !it.type.isPrimitive && !it.type.isArray && !isPlatform(it.type) }.flatMap { holder ->
-            fieldsOf(holder.type).filter(::isList).map { field -> { store: Any -> holder.get(store)?.let(field::get) as? List<*> } }
+    /** Asks for no more than is needed. Only fields one object deeper: whatever is there may do work when it is asked. */
+    private fun listsOf(store: Any): Sequence<List<*>> = sequence {
+        val shape = shapeOf(store.javaClass)
+        for (getter in shape.getters) (getter.invoke(store) as? List<*>)?.let { yield(it) }
+        for (field in shape.lists) (field.get(store) as? List<*>)?.let { yield(it) }
+        for (holder in shape.others) {
+            val held = holder.get(store)?.takeIf { !isPlatform(it.javaClass) } ?: continue
+            for (field in shapeOf(held.javaClass).lists) (field.get(held) as? List<*>)?.let { yield(it) }
         }
-        return getters.toList() + own + held
     }
 
-    private fun isList(field: Field) = List::class.java.isAssignableFrom(field.type)
+    private class Shape(val getters: List<Method>, val lists: List<Field>, val others: List<Field>)
 
-    private fun fieldsOf(type: Class<*>): List<Field> =
-        parents(type).flatMap { it.declaredFields.asSequence() }.filter { !Modifier.isStatic(it.modifiers) }.onEach { it.isAccessible = true }.toList()
+    private fun shapeOf(type: Class<*>): Shape = shapes.getOrPut(type) {
+        val parents = generateSequence(type) { it.superclass }.takeWhile { !isPlatform(it) }
+        val getters = parents.flatMap { it.declaredMethods.asSequence() }
+            .filter { it.parameterCount == 0 && !Modifier.isStatic(it.modifiers) && isList(it.returnType) }.onEach { it.isAccessible = true }
+        val (lists, others) = parents.flatMap { it.declaredFields.asSequence() }
+            .filter { !Modifier.isStatic(it.modifiers) && !it.type.isPrimitive && !it.type.isArray }.onEach { it.isAccessible = true }.partition { isList(it.type) }
+        Shape(getters.toList(), lists, others)
+    }
 
-    private fun parents(type: Class<*>): Sequence<Class<*>> = generateSequence(type) { it.superclass }.takeWhile { !isPlatform(it) }
+    private fun isList(type: Class<*>) = List::class.java.isAssignableFrom(type)
 
     private fun isPlatform(type: Class<*>) = listOf("java.", "android.", "kotlin.").any(type.name::startsWith)
 }

@@ -2,6 +2,7 @@ package io.github.nuke.oss.feature.chat
 
 import io.github.nuke.oss.capability.client.CapResult
 import io.github.nuke.oss.capability.client.ErrorCode
+import io.github.nuke.oss.capability.model.Conversations
 import io.github.nuke.oss.capability.model.Peer
 import io.github.nuke.oss.capability.model.PeerType
 import io.github.nuke.oss.capability.spec.pet.FeedPet
@@ -11,7 +12,6 @@ import io.github.nuke.oss.feature.common.JsonBook
 import io.github.nuke.oss.feature.common.MINUTE_MS
 import io.github.nuke.oss.feature.common.accountNow
 import io.github.nuke.oss.feature.common.friendNames
-import io.github.nuke.oss.feature.common.friendOf
 import io.github.nuke.oss.feature.common.isTooEarly
 import io.github.nuke.oss.feature.common.isUncertain
 import io.github.nuke.oss.host.storage.RecordBook
@@ -53,7 +53,7 @@ internal class PetRun(private val scope: FeatureScope, private val now: () -> Lo
         val left = nextAt - now()
         // One that is further away than an interval was set before the clock or the interval changed.
         if (user == account && left in 1..interval) return left
-        val pets = config[AutoPetFeed.friends].mapNotNull { peer -> friendOf(peer, user)?.let { peer to it } }
+        val pets = config[AutoPetFeed.friends].mapNotNull { peer -> Conversations.friendOf(peer, user)?.let { peer to it } }
         if (pets.isEmpty()) return MINUTE_MS
         account = user
         val names by lazy(LazyThreadSafetyMode.NONE) { scope.friendNames() }

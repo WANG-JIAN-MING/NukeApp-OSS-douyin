@@ -10,22 +10,24 @@ import io.github.nuke.oss.query.defs.VideoQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Optional
-import io.github.nuke.oss.runtime.annotation.Requires
 
 /** Hides the rings around the author's picture next to a video. */
 @Feature(id = "layout.hide_avatar_rings", category = Category.LAYOUT, hotToggle = true)
-@Requires(queries = [VideoQueries.DrawDailyRing::class])
-@Optional(queries = [VideoQueries.SetUpAvatar::class, VideoQueries.PartPresenter::class])
+@Optional(queries = [VideoQueries.DrawDailyRing::class, VideoQueries.SetUpAvatar::class, VideoQueries.PartPresenter::class])
 object HideAvatarRings : FeatureEntry {
     val daily = boolOption(true)
     val live = boolOption(true)
 
     override fun FeatureScope.install() {
-        val draw = queries.method(VideoQueries.DrawDailyRing)
-        // With each of its forms.
-        val all = draw.declaringClass.declaredMethods.filter { it.name == draw.name && it.returnType == Void.TYPE }
-        before(*all.toTypedArray()) { if (config[daily]) returnEarly(null) }
-        if (isAvailable(VideoQueries.SetUpAvatar) && isAvailable(VideoQueries.PartPresenter)) {
+        val hasLive = isAvailable(VideoQueries.SetUpAvatar) && isAvailable(VideoQueries.PartPresenter)
+        check(hasLive || isAvailable(VideoQueries.DrawDailyRing)) { "Neither ring can be found" }
+        if (isAvailable(VideoQueries.DrawDailyRing)) {
+            val draw = queries.method(VideoQueries.DrawDailyRing)
+            // With each of its forms.
+            val all = draw.declaringClass.declaredMethods.filter { it.name == draw.name && it.returnType == Void.TYPE }
+            before(*all.toTypedArray()) { if (config[daily]) returnEarly(null) }
+        }
+        if (hasLive) {
             val authorOf = authorOfPart()
             before(VideoQueries.SetUpAvatar) { if (config[live]) receiver?.let(authorOf)?.let(::leaveRoom) }
         }

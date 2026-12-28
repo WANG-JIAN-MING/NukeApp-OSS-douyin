@@ -23,12 +23,13 @@ import io.github.nuke.oss.query.defs.HomeQueries
 import io.github.nuke.oss.query.defs.ProfileQueries
 import io.github.nuke.oss.query.defs.ShareQueries
 import io.github.nuke.oss.query.defs.VideoQueries
+import java.lang.reflect.Method
+import java.util.Collections
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Test
-import java.lang.reflect.Method
-import java.util.Collections
 
 /** Features that take entries out of Douyin's lists, or put other numbers into its models. */
 @Suppress("unused", "UNUSED_PARAMETER", "PropertyName")
@@ -120,6 +121,9 @@ class ListsAndNumbersTest {
         scope.values[PreciseCounts.viewers] = false
         assertEquals("1.2w", scope.call(round, 12345L) { "1.2w" })
         assertEquals("1.2w", scope.passed(viewers, 12345L, "1.2w", null, true)[1])
+        val half = FakeScope(mapOf(AppQueries.ShowViewers to viewers)).install(PreciseCounts)
+        assertEquals("12345", half.passed(viewers, 12345L, "1.2w", null, true)[1])
+        assertThrows(IllegalStateException::class.java) { FakeScope().install(PreciseCounts) }
     }
 
     private class Stats { @JvmField var display_long: String? = "4.5w here"; @JvmField var display_middle: String? = "4.5w"; @JvmField var display_short: String? = null }
@@ -153,6 +157,10 @@ class ListsAndNumbersTest {
         scope.values.clear()
         scope.call(setUp, receiver = presenter)
         assertEquals(0L, presenter.video!!.author!!.room_id)
+        presenter.video = Aweme()
+        FakeScope(mapOf(VideoQueries.SetUpAvatar to setUp, VideoQueries.PartPresenter to Presenter::class.java)).install(HideAvatarRings).call(setUp, receiver = presenter)
+        assertEquals("one ring without the other", 0L, presenter.video!!.author!!.room_id)
+        assertThrows(IllegalStateException::class.java) { FakeScope().install(HideAvatarRings) }
     }
 
     private class NewRow { fun a(items: List<*>?) = Unit; fun a(items: Any?, more: Int): Any? = 1; fun a(size: String) = Unit }

@@ -32,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.lang.reflect.Method
@@ -61,6 +62,40 @@ class ChatTest {
         for (store in listOf(Store(Rows(behind, now)), Store(Rows(now, behind)))) assertSame("the one with as many rows", c, rows.at(store, 0, 3))
         assertSame("the first that has one", b, rows.at(Store(Rows(behind, now)), 0, 9))
         assertSame(c, rows.at(Store(Rows(null, now)), 0, null))
+    }
+
+    private open class Source
+    private class ListSource(@JvmField val items: List<Any?>) : Source()
+    private class WideStore(@JvmField val source: Source) {
+        var broken = 0
+        fun first(): List<Any?>? = null
+    }
+    private class BusyStore(private val all: List<Any?>) { fun a(): List<Any?> = all; fun b(): List<Any?> = all.also { asked++ }; var asked = 0 }
+
+    @Test fun listsAreFoundByWhatIsThere() {
+        val message = message(1)
+        val rows = RowMessages(ObjectSearch(Message::class.java))
+        assertSame("the field is declared as something wider", message, rows.at(WideStore(ListSource(listOf(Entry(message)))), 0, 1))
+        // Which of the two getters comes first is up to the VM.
+        val busy = BusyStore(listOf(Entry(message)))
+        repeat(2) { assertSame(message, rows.at(busy, 0, 1)) }
+        assertTrue("no more is asked than needed", busy.asked == 0 || busy.asked == 2)
+    }
+
+    private class Knot(@JvmField var held: Any? = null) {
+        @JvmField val a = this; @JvmField val b = this; @JvmField val c = this; @JvmField val d = this
+        @JvmField val e = this; @JvmField val f = this; @JvmField val g = this; @JvmField val h = this
+    }
+
+    @Test(timeout = 5_000) fun theSearchForAnObjectHasLimits() {
+        val search = ObjectSearch(Message::class.java, depth = 9)
+        assertNull(search.find(Knot()))
+        val message = message(1)
+        val deep = (1..6).fold(message as Any) { inner, _ -> Entry(inner) }
+        assertSame("the same object is looked at once", message, search.find(Knot(deep)))
+        assertSame("a miss is no answer for the next one", message, search.find(Knot(Entry(message))))
+        assertSame(message, ObjectSearch(Message::class.java, depth = 9, limit = 3).find(Entry(Entry(Entry(message)))))
+        assertNull(ObjectSearch(Message::class.java, depth = 9, limit = 3).find(Entry(Entry(Entry(Entry(message))))))
     }
 
     private class Row(@JvmField val itemView: View)
@@ -392,6 +427,7 @@ class ChatTest {
         assertEquals("x, busy", scope.toasts.last())
         val part = (claim(CapResult.Ok(report(4, 2)), busy) as CapResult.Ok).value
         assertEquals("what was claimed before an error counts", listOf(2, listOf("busy")), listOf(part.claimed, part.details))
+        assertEquals("the rest is still to be done", 4, part.next)
     }
 
     @Test fun contactsComeInPages() {
@@ -470,6 +506,10 @@ class ChatTest {
         scope.call(forward, null, receiver = Tap(BaseContent(), whole())) { passed++ }
         assertEquals(listOf(1, 0), listOf(passed, scope.asked.size))
         scope.call(forward, null, receiver = Tap(voice(), whole())) { passed++ }
+        // The account comes first: a list of friends belongs to one.
+        assertEquals(listOf(GetAccount), scope.calls.map { it.capability })
+        assertEquals(listOf(1, 0, 0), listOf(passed, scope.asked.size, scope.toasts.size))
+        scope.calls.single().callback(CapResult.Ok(GetAccount.Response("7", null, null)))
         assertEquals(listOf(1, 1, 0), listOf(passed, scope.asked.size, scope.toasts.size))
         for (tap in listOf(Tap(voice(), null), Tap(voice(), whole { msgStatus = 1 }), Tap(voice().apply { duration = 0 }, whole()), Tap(voice().apply { url = null }, whole()))) scope.call(forward, null, receiver = tap) { passed++ }
         assertEquals(listOf(1, 1, 4), listOf(passed, scope.asked.size, scope.toasts.size))
@@ -482,7 +522,7 @@ class ChatTest {
 
         init {
             Sender.all.clear()
-            with(ForwardVoice) { scope.sendAll(VoiceContent.of(scope, voice())!!, to.map { ForwardVoice.Receiver("", it) }) { ends++ } }
+            with(ForwardVoice) { scope.sendAll(VoiceContent.of(scope, voice())!!, to.map { ForwardVoice.Receiver("", it) }, "7") { ends++ } }
         }
 
         fun account(uid: String?) = apply { scope.calls.last().callback(uid?.let { CapResult.Ok(GetAccount.Response(it, null, null)) } ?: CapResult.Err(CapError(ErrorCode.NOT_READY, ""))) }
@@ -493,7 +533,7 @@ class ChatTest {
     }
 
     @Test fun oneReceiverAfterTheOther() {
-        val run = Forwarding(Address.User("8"), Address.Conversation("9")).account("7").account("7")
+        val run = Forwarding(Address.User("8"), Address.Conversation("9")).account("7")
         val first = Sender.all.single()
         assertEquals(listOf("8", null), listOf(first.user, first.task.conversation))
         val copy = first.content as AudioContent
@@ -512,15 +552,15 @@ class ChatTest {
     @Test fun whateverGoesWrongEndsForwarding() {
         val two = arrayOf(Address.User("8"), Address.User("9"))
         assertEquals(listOf(0, 1, "0, 2"), Forwarding(*two).account(null).state)
-        assertEquals("another account", listOf(0, 1, "0, 2"), Forwarding(*two).account("7").account("6").state)
-        val refused = Forwarding(*two).account("7").account("7")
+        assertEquals("another account", listOf(0, 1, "0, 2"), Forwarding(*two).account("6").state)
+        val refused = Forwarding(*two).account("7")
         Sender.all[0].listener.failed(null, null, IMError("no"))
         assertEquals(listOf(1, 1, "0, 2, no"), refused.now().state)
-        val silent = Forwarding(*two).account("7").account("7")
+        val silent = Forwarding(*two).account("7")
         silent.scope.runPosted()
         assertEquals(listOf(1, 1, "0, 2"), silent.state)
         Sender.all[0].listener.sent(null, null)
         assertEquals("too late", listOf(1, 1, "0, 2"), silent.now().state)
-        assertEquals("nobody asks for the account again", 2, silent.scope.calls.size)
+        assertEquals("nobody asks for the account again", 1, silent.scope.calls.size)
     }
 }

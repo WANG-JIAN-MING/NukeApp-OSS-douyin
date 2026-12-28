@@ -47,6 +47,8 @@ internal fun FeatureScope.addShareAction(title: Int, icon: Int, isWanted: () -> 
         if (!isWanted() || first.any { !base.isInstance(it) }) return@before
         val argument = argumentsOf.get(panel) ?: return@before
         val thing = sharedOf.get(argument) ?: return@before
+        // Pages of users and others are shared in the same panel.
+        if (Members.callOrNull(tool, "extractAwemeFromSharePackage", thing) == null) return@before
         val activity = panel.ownerActivity ?: panel.context.activity() ?: return@before
         val held = WeakReference(thing)
         val name = Strings.get(title)

@@ -2,6 +2,8 @@ package io.github.nuke.oss.assembly
 
 import io.github.nuke.oss.capability.Audience
 import io.github.nuke.oss.capability.Risk
+import io.github.nuke.oss.capability.model.Peer
+import io.github.nuke.oss.capability.model.PeerType
 import io.github.nuke.oss.mcp.McpPolicy
 import io.github.nuke.oss.mcp.McpStore
 import io.github.nuke.oss.mcp.Scope
@@ -149,10 +151,16 @@ class McpHostTest {
             "module.mcp.z" to Endpoint(true, Audience.UI_ONLY, "Z.", "{}") { emptyMap() },
         )
         val tools = ModuleTools(endpoints)
-        assertEquals(0, tools.tools(Token("t", TokenSpec("a", Scope.entries.toSet() - Scope.ADMIN), 0, "5")).size)
-        val admin = tools.tools(Token("t", TokenSpec("a", setOf(Scope.ADMIN), deny = setOf("module.y.set")), 0, "5"))
-        assertEquals("a refusal counts here too", listOf("module_x_get"), admin.map { it.name })
-        val all = tools.tools(Token("t", TokenSpec("a", setOf(Scope.ADMIN)), 0, "5"))
+        val scopes = setOf(Scope.READ, Scope.WRITE, Scope.ADMIN)
+        fun names(spec: TokenSpec) = tools.tools(Token("t", spec, 0, "5")).map { it.name }
+        assertEquals(emptyList<String>(), names(TokenSpec("a", Scope.entries.toSet() - Scope.ADMIN)))
+        assertEquals("a refusal counts here too", listOf("module_x_get"), names(TokenSpec("a", scopes, deny = setOf("module.y.set"))))
+        // Features act on the account, and their options name friends.
+        assertEquals(listOf("module_x_get"), names(TokenSpec("a", scopes - Scope.WRITE)))
+        assertEquals(listOf("module_y_set"), names(TokenSpec("a", scopes - Scope.READ)))
+        assertEquals(emptyList<String>(), names(TokenSpec("a", setOf(Scope.ADMIN))))
+        assertEquals("the module's settings are about all conversations", emptyList<String>(), names(TokenSpec("a", scopes, peers = setOf(Peer(PeerType.GROUP, "1")))))
+        val all = tools.tools(Token("t", TokenSpec("a", scopes), 0, "5"))
         assertEquals(listOf(true, false), all.map { it.readOnly })
         assertEquals("{\"x\":1}", all[0].call(JSONObject()).value.toString())
         val failed = all[1].call(JSONObject())

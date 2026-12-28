@@ -1,9 +1,13 @@
 package io.github.nuke.oss.feature.layout
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.drawable.Drawable
 import android.view.View
+import android.widget.FrameLayout
 import io.github.nuke.oss.feature.FakeScope
+import io.github.nuke.oss.feature.common.Looks
+import io.github.nuke.oss.feature.common.ScreenNode
 import io.github.nuke.oss.feature.common.VideoFacts
 import io.github.nuke.oss.feature.common.watchPlaying
 import io.github.nuke.oss.feature.feed.DislikeButton
@@ -87,7 +91,8 @@ class ScreenFeaturesTest {
     private class Host { fun changed(video: Aweme?) = Unit; fun page(item: Int) = Unit }
 
     private class Part(private val name: String) { override fun toString() = name }
-    private class State(@JvmField val parts: Set<Part>, @JvmField val other: List<Part> = parts.toList())
+    private open class State(@JvmField val parts: Set<Part>, @JvmField val other: List<Part> = parts.toList())
+    private class Heir(parts: Set<Part>) : State(parts)
     private class Action(parts: Set<Part>, more: Int) { @JvmField val held: Set<Part> = parts }
     private class Life { fun step(state: State?, event: Any?) = Unit }
     private class Bar(context: Any?)
@@ -105,6 +110,9 @@ class ScreenFeaturesTest {
             assertEquals(listOf("comment", "music"), state.parts.map { "$it" })
             assertEquals(3, state.other.size)
         }
+        val heir = Heir(java.util.Collections.unmodifiableSet(LinkedHashSet(parts)))
+        scope.call(step, heir, null)
+        assertEquals("also those of the class above", 2, heir.parts.size)
         val given = LinkedHashSet(parts)
         val made = Action(java.util.Collections.unmodifiableSet(LinkedHashSet(parts)), 0)
         scope.call(Action::class.java.declaredConstructors.single(), given, 0, receiver = made)
@@ -121,6 +129,45 @@ class ScreenFeaturesTest {
         scope.call(made, null, receiver = Bar(null))
         assertEquals(listOf(300L, 800L, 1500L, 3000L), scope.posted.map { it.first })
         scope.runPosted()
+    }
+
+    private class Shown : View(null) {
+        private var opacity = 1f
+        private var state = VISIBLE
+        override fun getAlpha() = opacity
+        override fun setAlpha(alpha: Float) = Unit.also { opacity = alpha }
+        override fun getVisibility() = state
+        override fun setVisibility(visibility: Int) = Unit.also { state = visibility }
+    }
+
+    @Test fun featuresChangeTheSameViewTogether() {
+        val view = Shown()
+        val nodes = listOf(ScreenNode("x", view = view))
+        val (faded, hidden) = List(2) { Looks(FakeScope()) }
+        fun state() = view.alpha to view.visibility
+        faded.fade(nodes, .5f)
+        view.visibility = View.GONE
+        faded.restore()
+        assertEquals("Douyin has hidden it", 1f to View.GONE, state())
+        view.visibility = View.VISIBLE
+        faded.fade(nodes, .5f)
+        hidden.hide(nodes)
+        hidden.fade(nodes, 0f)
+        assertEquals(0f to View.GONE, state())
+        faded.restore()
+        faded.fade(nodes, .5f)
+        assertEquals("what the other one did stays", 0f to View.GONE, state())
+        hidden.restore()
+        assertEquals(.5f to View.VISIBLE, state())
+        faded.fade(nodes, .25f)
+        assertEquals("not on top of each other", .25f to View.VISIBLE, state())
+        view.alpha = .8f
+        faded.restore()
+        assertEquals("Douyin has set it again", .8f to View.VISIBLE, state())
+        hidden.hide(nodes)
+        view.visibility = View.INVISIBLE
+        hidden.restore()
+        assertEquals(.8f to View.INVISIBLE, state())
     }
 
     private class TabBar(context: Context?) : View(context) { override fun setBackground(background: Drawable?) = Unit }
@@ -146,6 +193,20 @@ class ScreenFeaturesTest {
 
     private class Video(@JvmField val create_time: Long, @JvmField val duration: Int, @JvmField val ip_attribution: String?, @JvmField val statistics: Any? = null)
     private class Printed(private val text: String) { override fun toString() = text }
+
+    private class Intro(context: Context) : FrameLayout(context) { constructor(context: Context, more: Int) : this(context) }
+
+    @Test fun oneLineForEachLayout() {
+        val queries = mapOf(
+            VideoQueries.Intro to Intro::class.java, PlayerQueries.Progress to method(Engine::class.java, "play", Int::class.javaPrimitiveType!!),
+            FeedQueries.VideoChanged to method(Host::class.java, "changed", Aweme::class.java), FeedQueries.PageSelected to method(Host::class.java, "page", Int::class.javaPrimitiveType!!),
+        )
+        val scope = FakeScope(queries).install(BottomInfo)
+        // One constructor calls the other.
+        val intros = List(2) { Intro(ContextWrapper(null)) }
+        for (intro in intros) for (made in Intro::class.java.declaredConstructors) scope.call(made, *arrayOfNulls<Any?>(made.parameterCount), receiver = intro)
+        assertEquals(intros.size, scope.posted.size)
+    }
 
     @Test fun theLineBelowAVideo() {
         val zone = java.util.TimeZone.getDefault()

@@ -9,35 +9,75 @@ import io.github.nuke.oss.runtime.log.Log
 import java.util.Collections
 import java.util.WeakHashMap
 
-/** Main thread. Changes how Douyin's views look, and puts it back at the latest when the feature is turned off. */
+/**
+ * Main thread. Changes how Douyin's views look, and puts it back at the latest when the feature is turned off. Several
+ * features may change the same view: it is hidden while one of them wants that, and faded by all of them.
+ */
 internal class Looks(scope: FeatureScope) {
-    private class Look(val alpha: Float, val visibility: Int)
-
-    private val before = WeakHashMap<View, Look>()
+    private val changed = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 
     init {
         scope.onCloseUi(::restore)
     }
 
-    fun hide(views: List<ScreenNode>) = change(views) { it.visibility = View.GONE }
+    fun hide(views: List<ScreenNode>) = views.forEach { node -> node.view?.let(::hide) }
+    fun hide(view: View) = change(view) { it.hiding += this }
 
     /** [alpha] is a part of what a view had. */
-    fun fade(views: List<ScreenNode>, alpha: Float) = change(views) { it.alpha = before.getValue(it).alpha * alpha }
+    fun fade(views: List<ScreenNode>, alpha: Float) = views.forEach { node -> node.view?.let { view -> change(view) { it.fading[this] = alpha } } }
 
-    private fun change(nodes: List<ScreenNode>, how: (View) -> Unit) {
-        for (node in nodes) {
-            val view = node.view ?: continue
-            before.getOrPut(view) { Look(view.alpha, view.visibility) }
-            how(view)
+    fun restore() {
+        for (view in changed) update(view) { it.forget(this) }
+        changed.clear()
+    }
+
+    fun restore(view: View) {
+        if (changed.remove(view)) update(view) { it.forget(this) }
+    }
+
+    private fun change(view: View, how: (Look) -> Unit) {
+        changed += view
+        update(view, how)
+    }
+
+    private fun update(view: View, how: (Look) -> Unit) {
+        val look = ALL.getOrPut(view) { Look() }
+        look.update(view, how)
+        if (look.hiding.isEmpty() && look.fading.isEmpty()) ALL -= view
+    }
+
+    private class Look {
+        val hiding = HashSet<Looks>()
+        val fading = HashMap<Looks, Float>()
+
+        // What Douyin itself wants.
+        private var visibility = View.VISIBLE
+        private var alpha = 1f
+        private var faded = 1f
+
+        fun forget(who: Looks) {
+            hiding -= who
+            fading -= who
+        }
+
+        /** Touches only what features change, or changed until now. */
+        fun update(view: View, how: (Look) -> Unit) {
+            val wasHidden = hiding.isNotEmpty()
+            val wasFaded = fading.isNotEmpty()
+            // Douyin may have set it itself in the meantime.
+            if (!wasHidden || view.visibility != View.GONE) visibility = view.visibility
+            if (!wasFaded || view.alpha != faded) alpha = view.alpha
+            how(this)
+            if (wasHidden || hiding.isNotEmpty()) view.visibility = if (hiding.isEmpty()) visibility else View.GONE
+            if (wasFaded || fading.isNotEmpty()) {
+                faded = fading.values.fold(alpha) { all, part -> all * part }
+                view.alpha = faded
+            }
         }
     }
 
-    fun restore() {
-        for ((view, look) in before) {
-            view.alpha = look.alpha
-            if (view.visibility == View.GONE) view.visibility = look.visibility
-        }
-        before.clear()
+    private companion object {
+        val ALL = WeakHashMap<View, Look>()
     }
 }
 

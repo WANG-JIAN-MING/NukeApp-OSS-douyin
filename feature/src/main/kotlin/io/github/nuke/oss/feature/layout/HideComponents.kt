@@ -64,10 +64,11 @@ object HideComponents : FeatureEntry {
         if (config[hideShare]) looks.hide(ScreenRules.shareButtons(screen))
     }
 
-    /** Trims the sets that [owner] has. */
+    /** Trims the sets that [owner] has, also those of the classes above its own. */
     private fun trimAll(owner: Any, names: List<String>) {
         val fields = sets.getOrPut(owner.javaClass) {
-            owner.javaClass.declaredFields.filter { it.type == Set::class.java && !Modifier.isStatic(it.modifiers) }.onEach { it.isAccessible = true }
+            generateSequence<Class<*>>(owner.javaClass) { it.superclass }.flatMap { it.declaredFields.asSequence() }
+                .filter { it.type == Set::class.java && !Modifier.isStatic(it.modifiers) }.onEach { it.isAccessible = true }.toList()
         }
         for (field in fields) trim(field.get(owner), names)?.let { field.set(owner, it) }
     }

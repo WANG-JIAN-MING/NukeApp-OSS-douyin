@@ -41,8 +41,5 @@ private fun <Q : Any, R : Any, T> FeatureScope.allPages(capability: Capability<Q
 /** The user id of who is logged in, or null; needs [GetAccount]. Not on the main thread. */
 internal fun FeatureScope.accountNow(): String? = (caps.newCall(GetAccount, Unit).execute() as? CapResult.Ok)?.value?.uid
 
-/** The user id of the friend in the private conversation [id]; null when it is not one of [account]. */
-internal fun friendOf(id: String, account: String): String? = id.split(':').takeIf { it.size == 4 }?.drop(2)?.singleOrNull { it != account }
-
 /** The names of friends by the id of the conversation, for what the user reads. Not on the main thread. */
 internal fun FeatureScope.friendNames(): Map<String, String> = (friendsNow() as? CapResult.Ok)?.value.orEmpty().associate { it.peer.id to it.name }

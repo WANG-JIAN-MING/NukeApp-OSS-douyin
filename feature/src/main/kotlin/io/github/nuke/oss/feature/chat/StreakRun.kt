@@ -1,6 +1,7 @@
 package io.github.nuke.oss.feature.chat
 
 import io.github.nuke.oss.capability.client.CapResult
+import io.github.nuke.oss.capability.model.Conversations
 import io.github.nuke.oss.capability.model.Element
 import io.github.nuke.oss.capability.model.Peer
 import io.github.nuke.oss.capability.model.PeerType
@@ -13,7 +14,6 @@ import io.github.nuke.oss.feature.common.Today
 import io.github.nuke.oss.feature.common.accountNow
 import io.github.nuke.oss.feature.common.fetchText
 import io.github.nuke.oss.feature.common.friendNames
-import io.github.nuke.oss.feature.common.friendOf
 import io.github.nuke.oss.feature.common.isTooEarly
 import io.github.nuke.oss.feature.common.isUncertain
 import io.github.nuke.oss.host.im.Address
@@ -64,7 +64,7 @@ internal class StreakRun(
         val since = since(plan, today.now)
         if (!today.isReached || today.at < since) return MINUTE_MS
         val account = scope.accountNow() ?: return MINUTE_MS
-        val due = config[AutoStreak.friends].mapNotNull { peer -> friendOf(peer, account)?.let { peer to it } }.filterNot { sent.isDone(it.first, today.day) }
+        val due = config[AutoStreak.friends].mapNotNull { peer -> Conversations.friendOf(peer, account)?.let { peer to it } }.filterNot { sent.isDone(it.first, today.day) }
         if (due.isEmpty()) return MINUTE_MS
         val message = try {
             daily?.takeIf { it.day == today.day && it.plan == plan } ?: prepare(today.day, plan).also { daily = it }

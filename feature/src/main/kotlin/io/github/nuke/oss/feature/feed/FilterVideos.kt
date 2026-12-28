@@ -86,6 +86,8 @@ object FilterVideos : FeatureEntry {
         kindOf.invoke(null, video) as? String
     } catch (_: ReflectiveOperationException) {
         null
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
     /** What has no numbers, such as a live stream, has no limits either. */

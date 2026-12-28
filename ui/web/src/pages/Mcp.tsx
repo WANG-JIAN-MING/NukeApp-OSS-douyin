@@ -151,6 +151,7 @@ function Create({ onClose, onDone }: { onClose(): void; onDone(secret: string): 
         {(Object.keys(SCOPES) as Scope[]).map((s) => (
           <CheckRow key={s} title={t(SCOPES[s])} on={scopes.includes(s)} onChange={(on) => setScopes(on ? [...scopes, s] : scopes.filter((x) => x !== s))} />
         ))}
+        {scopes.includes("ADMIN") && <p className="nk-hint under">{t("web_mcp_scope_admin_desc")}</p>}
         {scopes.includes("READ") && <SwitchRow title={t("web_mcp_messages")} subtitle={t("web_mcp_messages_desc")} on={messageEvents} onChange={setMessageEvents} />}
       </Group>
       <Group title={t("web_mcp_peers")}>

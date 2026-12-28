@@ -35,6 +35,8 @@ import java.lang.reflect.Modifier
 @Optional(queries = [AppQueries.GsonBuilder::class])
 object AuthorRow : FeatureEntry {
 
+    private const val INFO_AREA = "PandaHeaderInfoArea"
+
     /** Also buttons for everything that the page has got, as JSON. */
     val full = boolOption()
 
@@ -62,13 +64,16 @@ object AuthorRow : FeatureEntry {
     /** The place in the header with its texts, or else its first view. */
     private fun rootOf(header: Any): View? {
         val parts = objectsIn(header)
-        val inArea = parts.firstOrNull { it.javaClass.simpleName == "PandaHeaderInfoArea" }?.let(::objectsIn).orEmpty().filterIsInstance<View>()
-        return inArea.firstOrNull { place -> inArea.any { it.parent === place } } ?: parts.firstNotNullOfOrNull { it as? View }
+        // Its own class may be another one than the field says.
+        val area = parts.firstOrNull { (type, part) -> type.simpleName == INFO_AREA || part.javaClass.simpleName == INFO_AREA }?.second
+        val inArea = area?.let(::objectsIn).orEmpty().mapNotNull { it.second as? View }
+        return inArea.firstOrNull { place -> inArea.any { it.parent === place } } ?: parts.firstNotNullOfOrNull { it.second as? View }
     }
 
-    private fun objectsIn(owner: Any): List<Any> = generateSequence<Class<*>>(owner.javaClass) { it.superclass }.takeWhile { it != Any::class.java }
+    /** With the types of their fields. */
+    private fun objectsIn(owner: Any): List<Pair<Class<*>, Any>> = generateSequence<Class<*>>(owner.javaClass) { it.superclass }.takeWhile { it != Any::class.java }
         .flatMap { it.declaredFields.asSequence() }.filter { !Modifier.isStatic(it.modifiers) && !it.type.isPrimitive }
-        .mapNotNull { it.apply { isAccessible = true }.get(owner) }.toList()
+        .mapNotNull { field -> field.apply { isAccessible = true }.get(owner)?.let { field.type to it } }.toList()
 
     private fun FeatureScope.rowFor(user: Any, context: Context): View = LinearLayout(context).apply {
         tag = TAG
@@ -89,7 +94,13 @@ object AuthorRow : FeatureEntry {
         button(R.string.notice_author_copy_uid) { copy(Members.fieldOrNull(it, "uid") as? String ?: "") }
         button(R.string.notice_author_copy_info) { copy(summary(it)) }
         if (config[full] && isAvailable(AppQueries.GsonBuilder)) {
-            button(R.string.notice_author_copy_all) { copy(json(it)) }
+            button(R.string.notice_author_copy_all) { user ->
+                try {
+                    copy(json(user))
+                } catch (_: IOException) {
+                    ui.toast(R.string.notice_copy_failed)
+                }
+            }
             button(R.string.notice_author_save_all) { save(it, context.applicationContext) }
         }
     }
@@ -100,10 +111,13 @@ object AuthorRow : FeatureEntry {
         return "UID: ${text("uid")}\nName: ${text("nickname")}\nSignature: ${text("signature")}\nAvatar: $picture"
     }
 
-    private fun FeatureScope.json(user: Any): String {
+    /** Throws IOException whatever Douyin's library finds wrong. */
+    private fun FeatureScope.json(user: Any): String = try {
         val builder = queries.clazz(AppQueries.GsonBuilder).getDeclaredConstructor().newInstance()
         val gson = checkNotNull(Members.call(Members.call(builder, "setPrettyPrinting")!!, "create"))
-        return gson.javaClass.getMethod("toJson", Any::class.java).invoke(gson, user) as String
+        gson.javaClass.getMethod("toJson", Any::class.java).invoke(gson, user) as String
+    } catch (e: ReflectiveOperationException) {
+        throw IOException((e.cause ?: e).toString(), e)
     }
 
     private fun FeatureScope.save(user: Any, context: Context) = background {

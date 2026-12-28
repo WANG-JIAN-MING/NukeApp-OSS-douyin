@@ -14,6 +14,7 @@ import io.github.nuke.oss.query.defs.PlayerQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Requires
+import java.lang.ref.WeakReference
 
 /** Leaves only the video on the screen while it plays. */
 @Feature(id = "layout.clean_mode", category = Category.LAYOUT, hotToggle = true)
@@ -33,10 +34,10 @@ object CleanMode : FeatureEntry {
 
     override fun FeatureScope.install() {
         val looks = Looks(this)
-        var window: Window? = null
+        var window = WeakReference<Window>(null)
         fun showBar() {
-            window?.showStatusBar(true)
-            window = null
+            window.get()?.showStatusBar(true)
+            window.clear()
         }
         onCloseUi(::showBar)
         watchPlaying { isPlaying ->
@@ -49,7 +50,7 @@ object CleanMode : FeatureEntry {
                 val plan = ScreenRules.clean(screen() ?: return@watchPlaying, ScreenRules.Clean(config[keepProgress], config[hideDanmaku], config[keepInfo]))
                 if (config[keepClickable]) looks.fade(plan.covers, 0f) else looks.hide(plan.covers)
                 looks.hide(plan.bars)
-                if (config[hideStatusBar]) window = activity.window.apply { showStatusBar(false) }
+                if (config[hideStatusBar]) window = WeakReference(activity.window.apply { showStatusBar(false) })
             }
         }
     }

@@ -28,8 +28,9 @@ object PauseVideo : FeatureEntry {
 
         val lock = Any()
         var playing = WeakReference<Any>(null)
+        var last = WeakReference<Any>(null)
         var paused = WeakReference<Any>(null)
-        after(play) { synchronized(lock) { playing = WeakReference(receiver) } }
+        after(play) { synchronized(lock) { playing = WeakReference<Any>(receiver).also { last = it } } }
         after(pause) { synchronized(lock) { if (playing.get() === receiver) playing = WeakReference(null) } }
         after(CommentQueries.PanelChanged) {
             val event = args[0] ?: return@after
@@ -37,7 +38,7 @@ object PauseVideo : FeatureEntry {
                 val player = synchronized(lock) { playing.get()?.also { paused = WeakReference(it) } } ?: return@after
                 post { pause.invoke(player) }
             } else {
-                val player = synchronized(lock) { paused.get().also { paused = WeakReference(null) }?.takeIf { playing.get() == null } } ?: return@after
+                val player = synchronized(lock) { paused.get().also { paused = WeakReference(null) }?.takeIf { playing.get() == null && last.get() === it } } ?: return@after
                 post { play.invoke(player) }
             }
         }

@@ -29,7 +29,7 @@ import io.github.nuke.oss.runtime.hook.Outcome
 import io.github.nuke.oss.runtime.hook.Subscription
 import java.io.File
 import java.lang.reflect.Executable
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /** Everything one installed feature registered; [close] releases it, newest first, exactly once. */
 internal class ActiveScope(
@@ -83,21 +83,23 @@ internal class ActiveScope(
     override val ui: FeatureUi = ScopedUi(surroundings.screen)
 
     override fun post(delayMs: Long, action: () -> Unit): Pending {
-        lateinit var forget: () -> Unit
-        // The task may be over before it can be registered.
-        val over = AtomicBoolean()
-        val cancel = surroundings.screen.post(delayMs) {
-            over.set(true)
-            synchronized(lock) { closeActions -= forget }
-            contained(action)
-        }
-        forget = { cancel() }
+        // The task may run, and the scope may close, before this thread knows how to cancel it.
+        val cancel = AtomicReference<() -> Unit>()
+        val forget: () -> Unit = { cancel.get()?.invoke() }
         synchronized(lock) {
-            if (closed) cancel() else if (!over.get()) closeActions += forget
+            if (closed) return Pending {}
+            closeActions += forget
         }
+        cancel.set(
+            surroundings.screen.post(delayMs) {
+                synchronized(lock) { closeActions -= forget }
+                contained(action)
+            },
+        )
+        if (isClosed) forget()
         return Pending {
             synchronized(lock) { closeActions -= forget }
-            cancel()
+            forget()
         }
     }
 

@@ -3,6 +3,7 @@ package io.github.nuke.oss.feature.chat
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.PopupMenu
 import io.github.nuke.oss.capability.Capability
 import io.github.nuke.oss.capability.client.CapResult
@@ -24,6 +25,7 @@ import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Requires
 import io.github.nuke.oss.runtime.hook.Outcome
+import io.github.nuke.oss.runtime.log.Log
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
@@ -58,7 +60,12 @@ object MessageTabMenu : FeatureEntry {
         val float = Float::class.javaPrimitiveType
         before(View::class.java.getMethod("performLongClick"), View::class.java.getMethod("performLongClick", float, float)) {
             val tab = marks[receiver]?.tab?.get()?.takeIf { it.isShown } ?: return@before
-            open = menu(tab).apply { show() }
+            open = try {
+                menu(tab).apply { show() }
+            } catch (e: WindowManager.BadTokenException) {
+                // The window is about to go; the press is Douyin's then.
+                return@before Log.w("tab_menu_failed", e)
+            }
             returnEarly(true)
         }
         onCloseUi {

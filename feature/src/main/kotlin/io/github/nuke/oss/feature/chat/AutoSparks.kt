@@ -1,6 +1,7 @@
 package io.github.nuke.oss.feature.chat
 
 import io.github.nuke.oss.capability.client.CapResult
+import io.github.nuke.oss.capability.model.Conversations
 import io.github.nuke.oss.capability.model.Peer
 import io.github.nuke.oss.capability.model.PeerType
 import io.github.nuke.oss.capability.spec.account.GetAccount
@@ -13,7 +14,6 @@ import io.github.nuke.oss.feature.common.DayBook
 import io.github.nuke.oss.feature.common.MINUTE_MS
 import io.github.nuke.oss.feature.common.Today
 import io.github.nuke.oss.feature.common.accountNow
-import io.github.nuke.oss.feature.common.friendOf
 import io.github.nuke.oss.feature.common.repeatedly
 import io.github.nuke.oss.host.storage.RecordBook
 import io.github.nuke.oss.host.storage.RecordBook.Outcome
@@ -37,7 +37,7 @@ object AutoSparks : FeatureEntry {
         repeatedly(30_000) { round(System::currentTimeMillis) }
     }
 
-    /** Claims if that is due, and tells how many ms to wait. The day is done once the rewards of one chat could be read. */
+    /** Claims if that is due, and tells how many ms to wait. The day is done once the rewards of one chat could be read and each chosen friend was tried. */
     internal fun FeatureScope.round(now: () -> Long): Long {
         fun today() = Today(now(), config[hour], config[minute])
         val done = DayBook(File(folder, "claimed.json")) { today().day }
@@ -47,19 +47,19 @@ object AutoSparks : FeatureEntry {
         if (done.isDone(account, today.day)) return MINUTE_MS
         val chosen = config[friends]
         // Those of another account must not turn into all friends.
-        val peers = if (chosen.isEmpty()) listOf(null) else chosen.filter { friendOf(it, account) != null }.map { Peer(PeerType.FRIEND, it) }
+        val peers = if (chosen.isEmpty()) listOf(null) else chosen.filter { Conversations.friendOf(it, account) != null }.map { Peer(PeerType.FRIEND, it) }
         if (peers.isEmpty()) return MINUTE_MS
         val records = RecordBook(folder, now)
         val title = Strings.get(R.string.notice_sparks)
         when (val result = claimNow(ClaimSparks, peers)) {
             is CapResult.Err -> records.add(title, Outcome.FAILED, result.error.message)
             is CapResult.Ok -> with(result.value) {
-                if (scanned > 0) {
+                if (scanned > 0 && (next == null || chosen.isEmpty())) {
                     done.mark(account, today.day)
                     records.add(title, Outcome.DONE, Strings.get(R.string.notice_sparks_done, claimed, already, failed + unknown + unavailable) + details.take(1).joinToString("") { "\n$it" })
                     return MINUTE_MS
                 }
-                records.add(title, Outcome.FAILED, details.firstOrNull() ?: Strings.get(R.string.notice_sparks_none))
+                records.add(title, Outcome.FAILED, details.lastOrNull() ?: Strings.get(R.string.notice_sparks_none))
             }
         }
         return RETRY_MS

@@ -7,14 +7,14 @@ object Conversations {
 
     fun isGroup(id: String): Boolean = GROUP.matches(id)
 
-    /** The other person in a conversation of [account]; null when it is none. */
+    /** The other person in a conversation of [account]; null when it is none, or one with nobody else. */
     fun friendOf(id: String, account: String): String? {
         val (a, b) = PRIVATE.matchEntire(id)?.destructured ?: return null
         return when (account) {
             a -> b
             b -> a
             else -> null
-        }
+        }.takeIf { it != account }
     }
 
     /** Null for conversations that a [Peer] cannot name. */

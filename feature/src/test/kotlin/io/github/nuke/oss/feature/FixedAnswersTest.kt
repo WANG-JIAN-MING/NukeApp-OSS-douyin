@@ -59,7 +59,7 @@ class FixedAnswersTest {
         assertEquals(false, answer(AllowBackground, PlayerQueries.BackgroundBlocked, "yesNo"))
         assertEquals(false, answer(AlwaysShowProgress, PlayerQueries.ProgressHidden, "yesNo"))
         assertEquals(true, answer(AllowCaptionCopy, VideoQueries.CanCopyCaption, "yesNo"))
-        assertEquals(null, answer(HideProfileVisits, ProfileQueries.RecordVisit, "any"))
+        for (known in listOf(ProfileQueries.RecordVisit, ProfileQueries.RecordVisitByLog)) assertEquals(null, answer(HideProfileVisits, known, "any"))
         assertEquals(null, answer(HideTyping, ChatQueries.SendTyping, "nothing"))
         assertEquals(1000, answer(LiftForwardLimit, ChatQueries.ForwardLimit, "number"))
         assertEquals(true, answer(AllowAnyForward, ChatQueries.CanForward, "yesNo", multiple = true))

@@ -65,10 +65,15 @@ object ForwardVoice : FeatureEntry {
             when {
                 voice == null -> ui.toast(R.string.notice_forward_impossible)
                 isSending -> ui.toast(R.string.notice_forward_busy)
-                else -> chooseReceivers { receivers ->
-                    isSending = true
-                    ui.toast(R.string.notice_forward_started)
-                    sendAll(voice, receivers) { isSending = false }
+                else -> account { result ->
+                    // The user chooses among the friends of this one.
+                    val owner = (result as? CapResult.Ok)?.value?.uid ?: return@account ui.toast(R.string.notice_forward_failed, (result as? CapResult.Err)?.error?.message.orEmpty())
+                    chooseReceivers { receivers ->
+                        if (isSending) return@chooseReceivers ui.toast(R.string.notice_forward_busy)
+                        isSending = true
+                        ui.toast(R.string.notice_forward_started)
+                        sendAll(voice, receivers, owner) { isSending = false }
+                    }
                 }
             }
         }
@@ -86,6 +91,9 @@ object ForwardVoice : FeatureEntry {
         }
     }
 
+    /** Main thread. */
+    private fun FeatureScope.account(onResult: (CapResult<GetAccount.Response>) -> Unit) = caps.newCall(GetAccount, Unit, CallOptions(callbackOnMain = true)).enqueue(onResult)
+
     private fun FeatureScope.chooseReceivers(onChoice: (List<Receiver>) -> Unit) = allFriends { friends ->
         if (friends !is CapResult.Ok) return@allFriends ui.toast(R.string.notice_forward_failed, (friends as CapResult.Err).error.message)
         allGroups { groups ->
@@ -97,21 +105,17 @@ object ForwardVoice : FeatureEntry {
         }
     }
 
-    /** One after the other. Whatever goes wrong or stays unknown ends it, and nothing is sent twice. */
-    internal fun FeatureScope.sendAll(voice: VoiceContent, receivers: List<Receiver>, onEnd: () -> Unit) {
+    /** One after the other, as long as [owner] is logged in. Whatever goes wrong or stays unknown ends it, and nothing is sent twice. */
+    internal fun FeatureScope.sendAll(voice: VoiceContent, receivers: List<Receiver>, owner: String, onEnd: () -> Unit) {
         val sender = contentSender()
         fun end(text: Int, vararg args: Any) {
             onEnd()
             ui.toast(text, *args)
         }
-        fun account(onResult: (String?) -> Unit) =
-            caps.newCall(GetAccount, Unit, CallOptions(callbackOnMain = true)).enqueue { onResult((it as? CapResult.Ok)?.value?.uid) }
-
-        fun send(at: Int, owner: String) {
+        fun send(at: Int) {
             if (at == receivers.size) return end(R.string.notice_forward_done, at)
             account { user ->
-                // The friends were those of the account that was there at first.
-                if (user != owner) return@account end(R.string.notice_forward_other_account, at, receivers.size)
+                if ((user as? CapResult.Ok)?.value?.uid != owner) return@account end(R.string.notice_forward_other_account, at, receivers.size)
                 var isOver = false
                 val timeout = post(ANSWER_MS) {
                     isOver = true
@@ -122,13 +126,13 @@ object ForwardVoice : FeatureEntry {
                         if (isOver) return@post
                         timeout.cancel()
                         when (receipt) {
-                            is Receipt.Sent -> send(at + 1, owner)
+                            is Receipt.Sent -> send(at + 1)
                             is Receipt.Failed -> end(R.string.notice_forward_stopped, at, receivers.size, receipt.message)
                         }
                     }
                 }
             }
         }
-        account { owner -> if (owner == null) end(R.string.notice_forward_other_account, 0, receivers.size) else send(0, owner) }
+        send(0)
     }
 }

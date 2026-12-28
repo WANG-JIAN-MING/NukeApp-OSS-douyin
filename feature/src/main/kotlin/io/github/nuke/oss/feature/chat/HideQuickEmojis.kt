@@ -16,7 +16,7 @@ object HideQuickEmojis : FeatureEntry {
     override fun FeatureScope.install() {
         val found = queries.methods(ChatQueries.FillQuickEmojis)
         // Where both are there, the older name is that of another method.
-        val fill = found.firstOrNull { it.name != "initAdapter" } ?: found.first()
+        val fill = found.filter { it.name != "initAdapter" }.ifEmpty { found }.singleOrNull() ?: error("Two methods fill the row")
         val all = fill.declaringClass.declaredMethods.filter { method ->
             val first = method.parameterTypes.firstOrNull()
             method.name == fill.name && !method.returnType.let { it.isPrimitive && it != Void.TYPE } &&

@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.util.DisplayMetrics
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.EditText
@@ -16,17 +17,24 @@ import io.github.nuke.oss.feature.common.tree
 import java.io.File
 
 /** Main thread. Changes how the list of comments in [page] looks, and does so again whenever more of them come. */
-internal class CommentStyle(private val page: View, private val isTransparent: Boolean, private val textColor: Int?, picture: File?) {
-    private val picture = picture?.let(::decode)?.let(::Cover)
+internal class CommentStyle(private val page: View, private val isTransparent: Boolean, private val textColor: Int?, picture: Bitmap?) {
+    private val picture = picture?.let(::Cover)
+    private val onLayout = ViewTreeObserver.OnGlobalLayoutListener(::apply)
+    private val onAttach = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(view: View) = view.viewTreeObserver.addOnGlobalLayoutListener(onLayout).also { apply() }
+        override fun onViewDetachedFromWindow(view: View) = view.viewTreeObserver.removeOnGlobalLayoutListener(onLayout)
+    }
 
     fun keepUp() {
         if (!isTransparent && textColor == null && picture == null) return
-        val listener = ViewTreeObserver.OnGlobalLayoutListener(::apply)
-        page.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) = view.viewTreeObserver.addOnGlobalLayoutListener(listener).also { apply() }
-            override fun onViewDetachedFromWindow(view: View) = view.viewTreeObserver.removeOnGlobalLayoutListener(listener)
-        })
+        page.addOnAttachStateChangeListener(onAttach)
         apply()
+    }
+
+    /** What has changed stays until the page is opened again. */
+    fun stop() {
+        page.removeOnAttachStateChangeListener(onAttach)
+        page.viewTreeObserver.removeOnGlobalLayoutListener(onLayout)
     }
 
     /** Touches only what is different, or else there would be no end to it. */
@@ -42,16 +50,6 @@ internal class CommentStyle(private val page: View, private val isTransparent: B
                 if (view is EditText && view.currentHintTextColor != textColor) view.setHintTextColor(textColor)
             }
         }
-    }
-
-    /** No larger than the screen needs. */
-    private fun decode(file: File): Bitmap? {
-        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, size)
-        val screen = page.resources.displayMetrics
-        var part = 1
-        while (size.outWidth / (part * 2) >= screen.widthPixels && size.outHeight / (part * 2) >= screen.heightPixels) part *= 2
-        return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = part })
     }
 
     /** Fills its place and keeps its shape; what is too much is cut off. */
@@ -74,5 +72,29 @@ internal class CommentStyle(private val page: View, private val isTransparent: B
 
         @Deprecated("Deprecated in Java")
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+}
+
+/** Main thread. The picture in [file], which is read again only after it has changed. */
+internal class PictureFile(private val file: File) {
+    private var changedAt = 0L
+    private var picture: Bitmap? = null
+
+    /** No larger than [screen] needs; null when there is none. */
+    fun get(screen: DisplayMetrics): Bitmap? {
+        val now = file.lastModified()
+        if (now != changedAt) {
+            changedAt = now
+            picture = if (now == 0L) null else decode(screen)
+        }
+        return picture
+    }
+
+    private fun decode(screen: DisplayMetrics): Bitmap? {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, size)
+        var part = 1
+        while (size.outWidth / (part * 2) >= screen.widthPixels && size.outHeight / (part * 2) >= screen.heightPixels) part *= 2
+        return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = part })
     }
 }

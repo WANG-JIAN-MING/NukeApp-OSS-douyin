@@ -13,10 +13,10 @@ import io.github.nuke.oss.feature.api.boolOption
 import io.github.nuke.oss.feature.api.enumSetOption
 import io.github.nuke.oss.feature.common.AddedViews
 import io.github.nuke.oss.feature.common.Looks
-import io.github.nuke.oss.feature.common.ScreenNode
 import io.github.nuke.oss.feature.common.VideoFacts
 import io.github.nuke.oss.feature.common.dateText
 import io.github.nuke.oss.feature.common.dp
+import io.github.nuke.oss.feature.common.onCloseUi
 import io.github.nuke.oss.feature.common.retry
 import io.github.nuke.oss.feature.common.tree
 import io.github.nuke.oss.host.reflect.Members
@@ -49,6 +49,8 @@ object CoverInfo : FeatureEntry {
         check(bind.isNotEmpty()) { "Nothing in $holder takes a video" }
         val added = AddedViews(this)
         val looks = Looks(this)
+        val turned = WeakHashMap<LinearLayout, Int>()
+        onCloseUi { for ((place, orientation) in turned) place.orientation = orientation }
         // The number of the last video that a cover got, since the search for its place takes time.
         val versions = WeakHashMap<View, Int>()
         after(*bind.toTypedArray()) {
@@ -64,8 +66,11 @@ object CoverInfo : FeatureEntry {
                     if (versions[cover] != version) return@retry true
                     val likes = cover.tree().firstOrNull { it is TextView && it.contentDescription?.contains(LIKES) == true && it.parent is LinearLayout } ?: return@retry false
                     val place = likes.parent as LinearLayout
-                    if (time != null || counts.isNotEmpty()) place.orientation = LinearLayout.VERTICAL
-                    if (config[hideLikes]) looks.hide(listOf(ScreenNode.of(likes)))
+                    if (time != null || counts.isNotEmpty()) {
+                        turned.getOrPut(place) { place.orientation }
+                        place.orientation = LinearLayout.VERTICAL
+                    }
+                    if (config[hideLikes]) looks.hide(likes) else looks.restore(likes)
                     write(place, TIME_TAG, time.orEmpty(), added)
                     write(place, COUNTS_TAG, counts, added)
                     true

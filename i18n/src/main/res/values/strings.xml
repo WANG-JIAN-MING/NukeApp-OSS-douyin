@@ -879,6 +879,7 @@
     <string name="web_groups_picture_first">The picture of the first friend. Tap to choose another</string>
     <string name="web_groups_picture_own">A picture of yours. Tap to change it</string>
     <string name="web_groups_picture_reset">Use the picture of the first friend</string>
+    <string name="web_mcp_scope_admin_desc">To list features and settings it also needs Read, to change them Act in Douyin. A token limited to conversations cannot manage the module</string>
     <string name="notice_chapter_ad">Skipped an ad chapter, %1$s to %2$s</string>
     <string name="notice_long_video">Heads up: this video is %1$s long.</string>
     <string name="notice_speed_locked">Speed locked at %1$sx</string>

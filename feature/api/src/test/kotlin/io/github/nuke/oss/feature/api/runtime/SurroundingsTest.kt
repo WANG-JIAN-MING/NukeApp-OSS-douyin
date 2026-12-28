@@ -25,6 +25,7 @@ class SurroundingsTest {
     private val failures = ArrayList<Pair<String, FailurePhase>>()
     private val events = ArrayList<String>()
     private var enabled = true
+    private var isRunAtOnce = false
 
     private val surroundings = object : Surroundings {
         override val screen = object : Screen {
@@ -32,7 +33,7 @@ class SurroundingsTest {
             override fun toast(text: String) = Unit.also { toasts += text }
             override fun post(delayMs: Long, action: () -> Unit): () -> Unit {
                 val task = delayMs to action
-                posted += task
+                if (isRunAtOnce) action() else posted += task
                 return { posted -= task }
             }
             override fun listen(change: (Activity, Boolean) -> Unit): () -> Unit {
@@ -73,6 +74,17 @@ class SurroundingsTest {
         scope.post { events += "b" }.cancel()
         assertEquals(listOf(5L), posted.map { it.first })
         runPosted()
+        assertEquals(listOf("a"), events)
+    }
+
+    @Test fun postedWorkMayBeOverBeforePostReturns() {
+        isRunAtOnce = true
+        scope.post { events += "a" }
+        scope.post { error("b") }
+        assertEquals(listOf("a"), events)
+        assertEquals(listOf("a.x" to FailurePhase.EVENT_DELIVERY), failures)
+        close()
+        scope.post { events += "after" }
         assertEquals(listOf("a"), events)
     }
 

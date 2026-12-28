@@ -16,7 +16,10 @@ internal class CommentList(file: File) {
     /** Again at the front when it is in there. */
     fun add(entry: Entry) = change { old -> (listOf(entry) + old.filter { it.id != entry.id }).take(MAX) }
 
-    fun clear() = change { emptyList() }
+    /** Also when it is damaged. */
+    fun clear() {
+        file.update { "[]" }
+    }
 
     fun read(): List<Entry> = parse(file.read())
 

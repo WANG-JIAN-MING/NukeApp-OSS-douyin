@@ -878,6 +878,7 @@
     <string name="web_groups_picture_first">使用第一位好友的頭像，點按選擇圖片</string>
     <string name="web_groups_picture_own">使用你選擇的圖片，點按更換</string>
     <string name="web_groups_picture_reset">改用第一位好友的頭像</string>
+    <string name="web_mcp_scope_admin_desc">列出功能與設定還需要\"讀取\"，修改它們還需要\"操作抖音\"。限定了會話的令牌不能管理本模塊</string>
     <string name="notice_chapter_ad">已略過廣告章節%1$s ~ %2$s</string>
     <string name="notice_long_video">請注意，本條影片長達 %1$s！</string>
     <string name="notice_speed_locked">倍速已鎖定為 %1$s 倍</string>

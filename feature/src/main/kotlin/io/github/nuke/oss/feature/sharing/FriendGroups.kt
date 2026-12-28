@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import io.github.nuke.oss.capability.client.CapResult
+import io.github.nuke.oss.capability.model.Conversations
 import io.github.nuke.oss.capability.spec.account.GetAccount
 import io.github.nuke.oss.capability.spec.contact.ListFriends
 import io.github.nuke.oss.feature.api.FeatureEntry
@@ -19,7 +20,6 @@ import io.github.nuke.oss.feature.api.peerGroupsOption
 import io.github.nuke.oss.feature.common.accountNow
 import io.github.nuke.oss.feature.common.download
 import io.github.nuke.oss.feature.common.dp
-import io.github.nuke.oss.feature.common.friendOf
 import io.github.nuke.oss.feature.common.friendsNow
 import io.github.nuke.oss.feature.common.onCloseUi
 import io.github.nuke.oss.feature.common.only
@@ -116,7 +116,7 @@ object FriendGroups : FeatureEntry {
     /** Null unless every one is a friend of [account] now: a group never gets a share in part. */
     internal fun usersOf(group: PeerGroup, account: String, friends: List<Any>): List<Any>? {
         val byUid = friends.associateBy(FriendUsers::uidOf)
-        return group.peers.map { peer -> friendOf(peer, account)?.let(byUid::get) ?: return null }
+        return group.peers.map { peer -> Conversations.friendOf(peer, account)?.let(byUid::get) ?: return null }
     }
 
     /** The user's own picture for the group, or that of the first friend in it. */

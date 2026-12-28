@@ -7,6 +7,7 @@ import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.after
 import io.github.nuke.oss.feature.api.boolOption
+import io.github.nuke.oss.feature.common.Looks
 import io.github.nuke.oss.feature.common.tree
 import io.github.nuke.oss.host.reflect.Members
 import io.github.nuke.oss.query.defs.CommentQueries
@@ -54,16 +55,21 @@ object HideButtons : FeatureEntry {
     private fun FeatureScope.changeRows(): Boolean {
         if (!isAvailable(CommentQueries.ListAdapter)) return false
         val fill = queries.clazz(CommentQueries.ListAdapter).declaredMethods.filter { it.parameterTypes.singleOrNull()?.name == HOLDER && !it.isSynthetic }
+        val looks = Looks(this)
         for (step in fill) {
             after(step) {
                 val row = args[0]?.let { Members.fieldOrNull(it, "itemView") } as? View ?: return@after
-                for (view in row.tree().toList()) if (isUnwanted(view, config[like], config[dislike])) (view.parent as? View)?.visibility = View.GONE
+                for (view in row.tree().toList()) {
+                    if (!isButton(view, true, true)) continue
+                    val place = view.parent as? View ?: continue
+                    if (isButton(view, config[like], config[dislike])) looks.hide(place) else looks.restore(place)
+                }
             }
         }
         return fill.isNotEmpty()
     }
 
-    private fun isUnwanted(view: View, like: Boolean, dislike: Boolean): Boolean {
+    private fun isButton(view: View, like: Boolean, dislike: Boolean): Boolean {
         val name = view.contentDescription ?: return false
         if (view.parent?.javaClass?.simpleName == "CommentRecyclerView") return false
         return like && view is LinearLayout && LIKE in name || dislike && view is FrameLayout && DISLIKE in name

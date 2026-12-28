@@ -185,6 +185,11 @@ class CommentsTest {
         panel(1)
         scope.call(play, receiver = engine)
         assertEquals("the user has started it", emptyList<String>(), panel(0))
+        val next = Engine()
+        panel(1)
+        scope.call(play, receiver = next)
+        scope.call(pause, receiver = next)
+        assertEquals("another one was the last to play", emptyList<String>(), panel(0) + next.calls)
         scope.call(panel, null)
     }
 
@@ -274,6 +279,8 @@ class CommentsTest {
         assertThrows(IOException::class.java) { list.read() }
         assertThrows("what is there stays", IOException::class.java) { list.add(CommentList.Entry("v", "1", "", 0)) }
         assertEquals("{", file.readText())
+        list.clear()
+        assertEquals("only the user gives it up", 0, list.read().size)
     }
 
     private class Answer(@JvmField val comment: Comment?)

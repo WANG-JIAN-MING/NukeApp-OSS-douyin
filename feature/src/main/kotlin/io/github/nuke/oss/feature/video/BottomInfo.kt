@@ -39,7 +39,6 @@ object BottomInfo : FeatureEntry {
 
     private const val TEMPLATE = "{published} {duration}|{played}"
     private const val FORMAT = "yyyy-MM-dd HH:mm:ss"
-    private const val TAG = "nuke:bottom_info"
     private const val COLOR = 0xCCFFFFFF.toInt()
 
     val line = boolOption(true)
@@ -58,6 +57,8 @@ object BottomInfo : FeatureEntry {
         val added = AddedViews(this)
         // Main thread.
         val lines = Collections.newSetFromMap(WeakHashMap<TextView, Boolean>())
+        // One constructor may call another, and each of them is heard of.
+        val known = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap<ViewGroup, Boolean>()))
         var last = ""
         fun fill(view: TextView) {
             val wanted = if (last.isBlank()) View.GONE else View.VISIBLE
@@ -65,13 +66,12 @@ object BottomInfo : FeatureEntry {
             if (view.text.toString() != last) view.text = last
         }
         after(*queries.clazz(VideoQueries.Intro).declaredConstructors.filter { !it.isSynthetic }.toTypedArray()) {
-            val intro = receiver as? ViewGroup ?: return@after
+            val intro = (receiver as? ViewGroup)?.takeIf(known::add) ?: return@after
             // The line goes below the text, which comes later.
             retry(attempts = 20, delayMs = 100) {
                 val text = intro.resources.getIdentifier("desc", "id", intro.context.packageName)
                 if (text != 0 && intro.findViewById<View>(text) == null) return@retry false
                 val view = TextView(intro.context).apply {
-                    tag = TAG
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                     setTextColor(COLOR)
                     setPadding(context.dp(11f).toInt(), 0, 0, 0)

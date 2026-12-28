@@ -115,6 +115,7 @@ internal class MediaSaver(
                 times += extractor.sampleTime
                 extractor.advance()
             }
+            if (times.isEmpty()) throw IOException("There is no picture in the video")
             // In the order of decoding, which need not be that of showing.
             return times.sorted()
         } finally {
