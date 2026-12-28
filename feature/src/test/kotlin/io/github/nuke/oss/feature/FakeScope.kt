@@ -57,6 +57,10 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
 
     val values = HashMap<Option<*>, Any>()
     val calls = ArrayList<PendingCall>()
+
+    /** Answers the calls that wait for their result; [asked] has their requests. */
+    var answer: (Capability<*, *>, Any) -> CapResult<Any> = { capability, _ -> throw UnsupportedOperationException("$capability") }
+    val asked = ArrayList<Any>()
     val toasts = ArrayList<String>()
 
     /** Work for later with its delay in ms; [runPosted] runs it. */
@@ -102,7 +106,11 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
 
     override val caps: CapabilityClient = object : CapabilityClient {
         override fun <Q : Any, R : Any> newCall(capability: Capability<Q, R>, request: Q, options: CallOptions): Call<R> = object : Call<R> {
-            override fun execute(): CapResult<R> = throw UnsupportedOperationException()
+            @Suppress("UNCHECKED_CAST")
+            override fun execute(): CapResult<R> {
+                asked += request
+                return answer(capability, request) as CapResult<R>
+            }
 
             @Suppress("UNCHECKED_CAST")
             override fun enqueue(callback: (CapResult<R>) -> Unit) {
@@ -131,7 +139,7 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
         override fun onActivity(change: (Activity, Boolean) -> Unit) = Unit.also { fronts += change }
     }
     override val folder: File by lazy { Files.createTempDirectory("feature").toFile().apply { deleteOnExit() } }
-    override val isClosed: Boolean = false
+    override var isClosed: Boolean = false
 
     override fun post(delayMs: Long, action: () -> Unit): Pending {
         val task = delayMs to action

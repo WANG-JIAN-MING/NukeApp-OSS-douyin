@@ -65,12 +65,14 @@ interface FeatureScope {
     val hooks: HookService          // 所有者已绑定为本功能
     val queries: QueryResults       // 只能取已声明的查询
     val caps: CapabilityClient      // 调用方已绑定为 Caller.Feature(id)，只能调已声明的能力
-    val events: EventSubscriber     // 只能订阅已声明的事件
-    val config: FeatureConfig       // 本功能的选项，可监听变化
-    val host: HostFacade            // 宿主 Context、主线程执行器、当前 Activity、账号状态
-    val strings: Strings
-    val log: Log
-    fun isAvailable(dependency: KClass<*>): Boolean     // 用于 @Optional 依赖
+    val events: FeatureEvents       // 只能订阅已声明的事件
+    val config: FeatureConfig       // 本功能的选项，读取时总是当前值，可监听变化
+    val ui: FeatureUi               // 当前 Activity、Toast、对话框，Activity 前后台切换
+    val folder: File                // 本功能在抖音私有目录里的文件夹
+    val isClosed: Boolean           // 供后台的长任务检查
+    fun post(delayMs: Long = 0, action: () -> Unit): Pending    // 主线程，可取消
+    fun background(action: () -> Unit)                          // 可以等待文件与网络的线程
+    fun isAvailable(dependency): Boolean    // 用于 @Optional 依赖
     fun onClose(action: () -> Unit)
 }
 ```
@@ -88,7 +90,18 @@ override fun FeatureScope.install() {
 
 - 功能拥有的订阅和资源都属于它的作用域。关闭作用域时全部释放，关闭是幂等的。
 - 安装失败时回滚已注册的内容，并写失败记录。
+- `post`、`background` 与界面回调里抛出的异常记为 `EVENT_DELIVERY`，功能继续运行；作用域关闭后它们不再执行。
+- 读写文件、等待能力结果（`execute()`）只能在 `background` 里。
 - Hook 回调里抛出的异常不会传进抖音：该功能在本进程立即停用，写失败记录，下次启动时保持锁定，直到用户在诊断页清除（见 [11](11-diagnostics.md#3-失败记录)）。
+
+### 定时工作与运行记录
+
+自动续火花、领取火星、喂小火人这类功能没有 Hook，由 `feature/common/Work.kt` 的 `repeatedly` 在后台一轮轮执行，每轮返回要等多久。规则：
+
+- 对账号有影响的动作，**先把"已做"写进磁盘再执行**。结果不明（`TIMEOUT`、`INTERNAL`）按已做处理，不重发；只有确定没有发出（`NOT_READY` 等）才撤销记录，稍后再试。
+- 记录文件损坏时按"都已做过"处理，不能当成空文件。
+- 每一步之前重新检查账号、选项与作用域。
+- 做了什么写进 `RecordBook`（`folder/records.json`，最多 200 条，相同的失败只留最近一次）。有记录的功能，选项对话框里会出现"运行记录"。记录里有好友的名字，所以不进入日志、诊断报告，也不提供给 MCP；"清除模块数据"会删除它。
 
 ## 5. 开关与热切换
 

@@ -10,7 +10,6 @@ import io.github.nuke.oss.capability.Risk
 import io.github.nuke.oss.capability.codec.Codecs
 import io.github.nuke.oss.capability.impl.HandlerDescriptor
 import io.github.nuke.oss.capability.impl.Needs
-import io.github.nuke.oss.host.service.HostServices
 import io.github.nuke.oss.feature.api.FeatureDescriptor
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
@@ -21,11 +20,13 @@ import io.github.nuke.oss.feature.api.intOption
 import io.github.nuke.oss.feature.api.runtime.FeatureManager
 import io.github.nuke.oss.feature.api.runtime.NoContracts
 import io.github.nuke.oss.feature.api.runtime.NoSurroundings
+import io.github.nuke.oss.host.service.HostServices
 import io.github.nuke.oss.host.storage.AtomicFile
 import io.github.nuke.oss.host.storage.BootGuard
 import io.github.nuke.oss.host.storage.ConfigCodec
 import io.github.nuke.oss.host.storage.ConfigStore
 import io.github.nuke.oss.host.storage.FailureStore
+import io.github.nuke.oss.host.storage.RecordBook
 import io.github.nuke.oss.mcp.McpPolicy
 import io.github.nuke.oss.mcp.McpStore
 import io.github.nuke.oss.mcp.TokenSpec
@@ -48,6 +49,9 @@ import io.github.nuke.oss.runtime.diagnostics.OwnerType
 import io.github.nuke.oss.runtime.hook.HookService
 import io.github.nuke.oss.runtime.loader.LoaderKind
 import io.github.nuke.oss.ui.bridge.BridgeError
+import java.io.File
+import java.lang.reflect.Proxy
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,8 +61,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.lang.reflect.Proxy
 
 class ManagementEndpointsTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -123,6 +125,8 @@ class ManagementEndpointsTest {
 
     private val mcpStore = McpStore({ null }, {}, { 0 })
     private val mcp by lazy { McpHost(mcpStore, capabilities, false, "1", { null }, { "5" }, { emptyList() }) }
+
+    private fun records(id: String) = RecordBook(File(tmp.root, "features/$id")) { 5 }
 
     @Test fun clearingTheDataRevokesTokens() {
         val made = mcpStore.create(TokenSpec("a"))
@@ -190,7 +194,7 @@ class ManagementEndpointsTest {
         endpoints = ManagementEndpoints(
             features, config, failures, recorder, boot, safeMode = false, info = mapOf("buildId" to "b1", "loader" to "XPOSED82"),
             onMain = { it() }, queries = queries, capabilities = capabilities, mcp = mcp,
-            account = { mapOf("uid" to "10001", "nick" to null, "avatar" to null) }, peers = { listOf(mapOf("id" to "7", "name" to "Family", "group" to true)) }, rescan = { rescans++ },
+            account = { mapOf("uid" to "10001", "nick" to null, "avatar" to null) }, peers = { listOf(mapOf("id" to "7", "name" to "Family", "group" to true)) }, records = ::records, rescan = { rescans++ },
         )
     }
 
@@ -212,6 +216,28 @@ class ManagementEndpointsTest {
         assertEquals(10, option.getInt("max"))
     }
 
+    @Test fun whatAFeatureDidIsShownAndCleared() {
+        fun hasRecords() = call("module.features.list").getJSONArray("features").getJSONObject(0).getBoolean("hasRecords")
+        assertFalse(hasRecords())
+        records("misc.x").add("Alice", RecordBook.Outcome.DONE, "hello")
+        assertTrue(hasRecords())
+        assertEquals("""[{"id":1,"time":5,"title":"Alice","outcome":"DONE","detail":"hello"}]""", call("module.features.records", "id" to "misc.x").getJSONArray("records").toString().let(::sorted))
+        assertEquals("NOT_FOUND", code("module.features.records", "id" to "misc.none"))
+        call("module.data.clear")
+        assertFalse(hasRecords())
+    }
+
+    /** The order of the keys is not fixed. */
+    private fun sorted(array: String): String = JSONArray(array).getJSONObject(0).let { o ->
+        listOf("id", "time", "title", "outcome", "detail").joinToString(",", "[{", "}]") { "\"$it\":" + if (o.get(it) is String) "\"${o.get(it)}\"" else o.get(it) }
+    }
+
+    @Test fun thePageMayCallCapabilities() {
+        // The capability itself refuses an input that is no string.
+        assertEquals("INVALID_ARGUMENT", code("a.read"))
+        assertEquals("NOT_FOUND", code("a.none"))
+    }
+
     @Test fun setFeaturePersists() {
         val r = call("module.features.set", "id" to "misc.x", "enabled" to true)
         assertTrue(r.getBoolean("installed"))
@@ -225,7 +251,7 @@ class ManagementEndpointsTest {
         features = FeatureManager(
             listOf(descriptor("misc.on", on = true)), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, {})
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {})
         assertTrue(call("module.options.set", "id" to "misc.on", "key" to "count", "value" to 7).getBoolean("enabled"))
         assertEquals("[\"misc.on\"]", call("module.diagnostics.report").getJSONArray("enabledFeatures").toString())
         val stored = ConfigCodec.decode(File(tmp.root, "config.json").readText())
@@ -352,7 +378,7 @@ class ManagementEndpointsTest {
         features = FeatureManager(
             listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, {})
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {})
         val x = call("module.features.list").getJSONArray("features").getJSONObject(0)
         assertEquals("LOCKED_QUERY", x.getString("status"))
         assertEquals(2, x.getJSONArray("reasons").length())
@@ -378,7 +404,7 @@ class ManagementEndpointsTest {
         features = FeatureManager(
             listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, {})
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {})
         assertEquals("[\"q.Below\",\"q.Lost\"]", call("module.diagnostics.report").getJSONArray("features").getJSONObject(0).getJSONArray("reasons").toString())
     }
 
@@ -407,7 +433,7 @@ class ManagementEndpointsTest {
         assertEquals("WRITE", effects["module.config.import"])
         assertEquals("READ", effects["module.account.get"])
         assertEquals("READ", effects["module.peers.list"])
-        assertEquals(25, effects.size)
+        assertEquals(26, effects.size)
     }
 }
 

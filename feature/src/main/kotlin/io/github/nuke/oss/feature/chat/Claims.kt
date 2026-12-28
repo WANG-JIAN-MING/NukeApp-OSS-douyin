@@ -1,25 +1,37 @@
 package io.github.nuke.oss.feature.chat
 
 import io.github.nuke.oss.capability.Capability
-import io.github.nuke.oss.capability.client.CallOptions
+import io.github.nuke.oss.capability.client.CapError
 import io.github.nuke.oss.capability.client.CapResult
+import io.github.nuke.oss.capability.client.ErrorCode
 import io.github.nuke.oss.capability.model.ClaimReport
 import io.github.nuke.oss.capability.model.ClaimRequest
+import io.github.nuke.oss.capability.model.Peer
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.i18n.R
 
-/** Claims from all friends in as many calls as that takes. [onEnd] gets on the main thread what came of all, or the error. */
-internal fun FeatureScope.claimAll(capability: Capability<ClaimRequest, ClaimReport>, onEnd: (CapResult<ClaimReport>) -> Unit) {
-    fun go(skip: Int, before: ClaimReport?) {
-        caps.newCall(capability, ClaimRequest(skip = skip), CallOptions(callbackOnMain = true)).enqueue { result ->
-            if (result !is CapResult.Ok) return@enqueue onEnd(result)
-            val sum = before?.plus(result.value) ?: result.value
-            val next = result.value.next
+/** Claims from all friends. [onEnd] gets on the main thread what came of it, or the error. */
+internal fun FeatureScope.claimAll(capability: Capability<ClaimRequest, ClaimReport>, onEnd: (CapResult<ClaimReport>) -> Unit) = background {
+    val result = claimNow(capability, listOf(null))
+    post { onEnd(result) }
+}
+
+/** Claims from these [peers], null being all friends, in as many calls as that takes. Not on the main thread. An error counts only if nothing came before it. */
+internal fun FeatureScope.claimNow(capability: Capability<ClaimRequest, ClaimReport>, peers: List<Peer?>): CapResult<ClaimReport> {
+    var sum: ClaimReport? = null
+    for (peer in peers) {
+        var skip = 0
+        while (!isClosed) {
+            val report = when (val result = caps.newCall(capability, ClaimRequest(peer, skip)).execute()) {
+                is CapResult.Ok -> result.value
+                is CapResult.Err -> return sum?.let { CapResult.Ok(it.copy(details = it.details + result.error.message)) } ?: result
+            }
+            sum = sum?.plus(report) ?: report
             // One that does not get ahead would go on for ever.
-            if (next != null && next > skip) go(next, sum) else onEnd(CapResult.Ok(sum))
+            skip = report.next?.takeIf { it > skip } ?: break
         }
     }
-    go(0, null)
+    return sum?.let { CapResult.Ok(it) } ?: CapResult.Err(CapError(ErrorCode.CANCELLED, "The feature was turned off"))
 }
 
 private fun ClaimReport.plus(later: ClaimReport) = later.copy(

@@ -53,9 +53,17 @@ export interface Feature {
   enabled: boolean;
   installed: boolean;
   restartRequired: boolean;
+  /** Whether there is something in its history. */
+  hasRecords: boolean;
   options: FeatureOption[];
   reasons: LockReason[];
 }
+
+/** Something that a feature did on its own; newest first. */
+export interface HistoryEntry { id: number; time: number; title: string; outcome: "DONE" | "FAILED" | "UNKNOWN"; detail: string }
+
+/** A food of a pet; free ones have the price 0. */
+export interface Food { id: string; name: string; price: number }
 
 /** One step from what is locked to the root of the problem. */
 export interface LockReason { kind: string; subjectId: string; detail: string | null }
@@ -134,6 +142,7 @@ export interface Endpoints {
   "module.account.get": [Empty, Account];
   "module.peers.list": [Empty, { peers: PeerEntry[] }];
   "module.features.list": [Empty, { features: Feature[] }];
+  "module.features.records": [{ id: string }, { records: HistoryEntry[] }];
   "module.features.set": [{ id: string; enabled: boolean }, Feature];
   "module.options.set": [{ id: string; key: string; value: Json }, Feature];
   "module.settings.get": [Empty, Settings];
@@ -154,6 +163,8 @@ export interface Endpoints {
   "module.mcp.tokens.revoke": [{ id: string }, Empty];
   "module.mcp.tokens.revoke_all": [Empty, Empty];
   "module.mcp.reset": [Empty, McpState];
+  /** A capability; there are more, but the page needs no other yet. */
+  "pet.get": [{ peer: Peer }, { foods: Food[] }];
   /** The module's own app only. */
   "app.open_host": [Empty, Empty];
   "app.export_apk": [Empty, Empty];

@@ -4,7 +4,7 @@ import type { Feature } from "./bridge/protocol";
 import { Store } from "./state";
 
 const feature = (patch: Partial<Feature> = {}): Feature => ({
-  id: "misc.x", category: "other", hotToggle: true, status: "DISABLED", enabled: false, installed: false, restartRequired: false,
+  id: "misc.x", category: "other", hotToggle: true, status: "DISABLED", enabled: false, installed: false, restartRequired: false, hasRecords: false,
   options: [{ key: "count", kind: "int", default: 3, value: 3, min: 1, max: 10 }], reasons: [], ...patch,
 });
 
@@ -293,4 +293,24 @@ test("a rescan is requested once and followed by events", async () => {
   take("module.queries.rescan").resolve({});
   await settle();
   expect(store.get().notice).toBeNull();
+});
+
+test("foods come from the first friend with a pet", async () => {
+  await ready();
+  const failing = async (code: string) => {
+    await settle();
+    take("pet.get").reject(new BridgeFailure(code, "x"));
+  };
+  const foods = store.loadFoods(["a", "b", "c"]);
+  await failing("NOT_FOUND");
+  await settle();
+  expect(calls.map((c) => c.input)).toEqual([{ peer: { type: "FRIEND", id: "b" } }]);
+  take("pet.get").resolve({ foods: [{ id: "1", name: "Apple", price: 0 }] });
+  expect(await foods).toHaveLength(1);
+  const none = store.loadFoods(["a"]);
+  await failing("NOT_FOUND");
+  expect(await none).toBeNull();
+  const early = store.loadFoods(["a", "b"]);
+  await failing("NOT_READY");
+  await expect(early).rejects.toThrow("x");
 });

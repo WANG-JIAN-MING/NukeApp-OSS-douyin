@@ -1,5 +1,5 @@
 import { type Bridge, BridgeFailure, endpoint } from "./bridge/client";
-import type { Account, Capability, Diagnostics, Endpoints, Feature, FeatureOption, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
+import type { Account, Capability, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
 import type { StringKey } from "./i18n/keys.gen";
 
 export interface Notice { kind: "info" | "error"; key: StringKey; detail?: string }
@@ -247,6 +247,23 @@ export class Store {
   /** Friends and groups; throws when Douyin does not give them. */
   async loadPeers(): Promise<PeerEntry[]> {
     return (await endpoint(this.bridge, "module.peers.list", {})).peers;
+  }
+
+  /** What a feature did on its own; throws when that cannot be read. */
+  async loadHistory(id: string): Promise<HistoryEntry[]> {
+    return (await endpoint(this.bridge, "module.features.records", { id })).records;
+  }
+
+  /** The foods that a pet shared with one of these friends takes; null when nobody shares one. Throws when Douyin does not tell. */
+  async loadFoods(friends: string[]): Promise<Food[] | null> {
+    for (const id of friends) {
+      try {
+        return (await endpoint(this.bridge, "pet.get", { peer: { type: "FRIEND", id } })).foods;
+      } catch (e) {
+        if (!(e instanceof BridgeFailure && e.code === "NOT_FOUND")) throw e;
+      }
+    }
+    return null;
   }
 
   loadMcp(): Promise<void> {

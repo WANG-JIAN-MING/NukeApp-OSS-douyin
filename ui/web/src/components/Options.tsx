@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { Feature, FeatureOption, Json } from "../bridge/protocol";
 import { useApp } from "../context";
+import { FoodEditor } from "./FoodEditor";
+import { HistoryDialog } from "./History";
 import { PeerEditor, PeerNumbersEditor } from "./PeerEditor";
 import { CheckRow, Dialog, Group, NavRow, SelectRow, SwitchRow, TextArea, TextField } from "../nukeui";
 
@@ -13,21 +15,24 @@ export function OptionsDialog({ feature, title, onClose }: { feature: Feature; t
   const [saved] = useState(feature.options);
   const [draft, setDraft] = useState(saved);
   const [editing, setEditing] = useState<string | null>(null);
+  const [history, setHistory] = useState(false);
   const change = (key: string, value: Json) => setDraft((all) => all.map((o) => (o.key === key ? ({ ...o, value } as FeatureOption) : o)));
   const changed = draft.filter((o, i) => !same(o.value, saved[i]!.value));
   const edited = draft.find((o) => o.key === editing);
   return (
     <Dialog
-      title={title} onClose={onClose} behind={edited !== undefined}
+      title={title} onClose={onClose} behind={edited !== undefined || history}
       actions={[
         { text: t("web_cancel") },
         { text: t("web_save"), tone: "accent", disabled: changed.length === 0, run: () => changed.forEach((o) => store.setOption(feature.id, o.key, o.value)) },
       ]}
     >
+      {feature.hasRecords && <Group><NavRow title={t("web_records_title")} subtitle={t("web_records_desc")} onClick={() => setHistory(true)} /></Group>}
       <Group>
         {draft.map((o) => <OptionRow key={o.key} featureId={feature.id} option={o} onChange={(value) => change(o.key, value)} onOpen={() => setEditing(o.key)} />)}
       </Group>
-      {edited && <Editor featureId={feature.id} option={edited} onChange={(value) => change(edited.key, value)} onClose={() => setEditing(null)} />}
+      {history && <HistoryDialog featureId={feature.id} onClose={() => setHistory(false)} />}
+      {edited && <Editor featureId={feature.id} option={edited} options={draft} onChange={(value) => change(edited.key, value)} onClose={() => setEditing(null)} />}
     </Dialog>
   );
 }
@@ -53,11 +58,13 @@ function OptionRow({ featureId, option, onChange, onOpen }: { featureId: string;
   }
 }
 
-export interface EditorProps<O> { featureId: string; option: O; onChange(value: Json): void; onClose(): void }
+/** With `options`, an editor sees what is chosen in the others. */
+export interface EditorProps<O> { featureId: string; option: O; options: FeatureOption[]; onChange(value: Json): void; onClose(): void }
 
 /** Every option without a switch or a menu has a dialog of its own, which stands in for the first one. */
 const Editor = ({ option, ...rest }: EditorProps<FeatureOption>) =>
-  option.kind === "enum_set" ? <ChoiceEditor option={option} {...rest} /> : option.kind === "peer_list" ? <PeerEditor option={option} {...rest} />
+  option.kind === "string" && rest.featureId === "chat.auto_pet_feed" ? <FoodEditor option={option} {...rest} />
+    : option.kind === "enum_set" ? <ChoiceEditor option={option} {...rest} /> : option.kind === "peer_list" ? <PeerEditor option={option} {...rest} />
     : option.kind === "peer_numbers" ? <PeerNumbersEditor option={option} {...rest} /> : <TextEditor option={option} {...rest} />;
 
 function ChoiceEditor({ featureId, option, onChange, onClose }: EditorProps<Extract<FeatureOption, { kind: "enum_set" }>>) {

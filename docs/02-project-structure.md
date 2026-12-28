@@ -38,7 +38,7 @@ NukeApp-OSS/
 │  ├─ loader/                             :core:loader  Android library
 │  │  └─ io/github/nuke/oss/{loader/{xposed82,libxposed102,zygisk},backend/{xposed82,libxposed102,lsplant}}
 │  └─ host/                               :core:host  Android library
-│     └─ io/github/nuke/oss/host/{classloader,resources,service,reflect,lifecycle,storage}
+│     └─ io/github/nuke/oss/host/{classloader,resources,service,reflect,lifecycle,storage,dex,im,ui}
 ├─ i18n/                                  :i18n  Android library：全部外显字符串
 │  └─ src/main/res/{values,values-zh,values-b+zh+Hant}/strings.xml
 ├─ query/                                 :query  Android library（DexKit）

@@ -9,7 +9,7 @@ const query = new URLSearchParams(location.search);
 const listeners = new Map<string, (params: unknown) => void>();
 const notify = (method: string, params: unknown = {}) => setTimeout(() => listeners.get(method)?.(params));
 
-const base = { hotToggle: true, installed: false, restartRequired: false, options: [] as FeatureOption[], reasons: [] as LockReason[] };
+const base = { hotToggle: true, installed: false, restartRequired: false, hasRecords: false, options: [] as FeatureOption[], reasons: [] as LockReason[] };
 const chain: LockReason[] = [
   { kind: "QUERY", subjectId: "message.RecallHandler", detail: "DEPENDENCY_FAILED" }, { kind: "QUERY", subjectId: "message.MsgRepo", detail: "AMBIGUOUS: 3 matches" },
 ];
@@ -26,6 +26,10 @@ let features: Feature[] = query.has("empty") ? [] : [
     { key: "keywords", kind: "string_list", default: [], value: ["alpha", "beta"], maxItems: 5 },
     { key: "chats", kind: "peer_list", default: [], value: ["0:1:1:3", "0:1:1:99"], groups: true, maxItems: 50 },
     { key: "days", kind: "peer_numbers", default: [], value: ["*=7", "0:1:1:3=120"], groups: true, maxItems: 50, min: 0, max: 99999 },
+  ] },
+  { ...base, id: "chat.auto_pet_feed", category: "chat_extras", status: "AVAILABLE", enabled: true, hasRecords: true, options: [
+    { key: "friends", kind: "peer_list", default: [], value: ["0:1:1:2"], groups: false, maxItems: 100 },
+    { key: "food_id", kind: "string", default: "", value: "9", maxLength: 19 },
   ] },
   { ...base, id: "chat.keep_recalled", category: "chat", hotToggle: false, status: "AVAILABLE", enabled: true, restartRequired: true },
   { ...base, id: "sharing.trim_panel", category: "sharing", status: "LOCKED_QUERY", enabled: false, reasons: chain },
@@ -69,6 +73,12 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
     return { peers: [{ id: "0:1:1:2", name: "Alice", group: false, streakDays: 12 }, { id: "0:1:1:3", name: "Bob", group: false, streakDays: 0 }, { id: "7001", name: "Family", group: true, streakDays: 0 }] };
   },
   "module.features.list": () => ({ features }),
+  "module.features.records": () => ({ records: [
+    { id: 3, time: Date.now(), title: "Alice", outcome: "DONE", detail: "Apple" },
+    { id: 2, time: Date.now() - 3600_000, title: "Bob", outcome: "FAILED", detail: "There is no free food" },
+    { id: 1, time: Date.now() - 86400_000, title: "Alice", outcome: "UNKNOWN", detail: "No answer within 30 s" },
+  ] }),
+  "pet.get": () => ({ foods: [{ id: "1", name: "Apple", price: 0 }, { id: "2", name: "Cake", price: 20 }] }),
   "module.features.set": ({ id, enabled }) => change(id, (x) => ({ ...x, enabled, installed: enabled, status: enabled ? "AVAILABLE" : "DISABLED" })),
   "module.options.set": ({ id, key, value }) => change(id, (x) => ({ ...x, options: x.options.map((o) => (o.key === key ? { ...o, value } as FeatureOption : o)) })),
   "module.settings.get": () => settings,

@@ -1,6 +1,8 @@
 package io.github.nuke.oss.assembly
 
 import io.github.nuke.oss.capability.Audience
+import io.github.nuke.oss.capability.client.Caller
+import io.github.nuke.oss.capability.client.CapResult
 import io.github.nuke.oss.feature.api.FeatureDescriptor
 import io.github.nuke.oss.feature.api.runtime.FeatureManager
 import io.github.nuke.oss.feature.api.runtime.FeatureStatus
@@ -8,10 +10,11 @@ import io.github.nuke.oss.feature.api.runtime.OptionValues
 import io.github.nuke.oss.host.storage.BootGuard
 import io.github.nuke.oss.host.storage.ConfigStore
 import io.github.nuke.oss.host.storage.FailureStore
-import io.github.nuke.oss.runtime.config.FeatureSettings
+import io.github.nuke.oss.host.storage.RecordBook
 import io.github.nuke.oss.query.QuerySession
 import io.github.nuke.oss.query.QueryStatus
 import io.github.nuke.oss.query.ScanState
+import io.github.nuke.oss.runtime.config.FeatureSettings
 import io.github.nuke.oss.runtime.config.ModuleConfig
 import io.github.nuke.oss.runtime.diagnostics.FailureRecord
 import io.github.nuke.oss.runtime.diagnostics.FailureRecorder
@@ -40,6 +43,8 @@ internal class ManagementEndpoints(
     private val mcp: McpHost,
     private val account: () -> Map<String, Any?>,
     private val peers: () -> List<Map<String, Any?>>,
+    /** What a feature, by its id, did on its own. */
+    private val records: (id: String) -> RecordBook,
     private val rescan: () -> Unit,
 ) {
     private val import = ConfigImport(features)
@@ -50,6 +55,10 @@ internal class ManagementEndpoints(
         "module.account.get" to own(write = false) { account() },
         "module.peers.list" to own(write = false) { mapOf("peers" to peers()) },
         "module.features.list" to read("Lists the features with their state and options.") { mapOf("features" to features.descriptors.filterNot { it.system }.map(::describe)) },
+        // They name friends, so they are not for MCP clients.
+        "module.features.records" to own(write = false) { input ->
+            mapOf("records" to records(userFeature(input).id).all().map { mapOf("id" to it.id, "time" to it.time, "title" to it.title, "outcome" to it.outcome.name, "detail" to it.detail) })
+        },
         "module.features.set" to write("Switches a feature on or off.", """{"type":"object","properties":{"id":{"type":"string"},"enabled":{"type":"boolean"}},"required":["id","enabled"],"additionalProperties":false}""", run = ::setFeature),
         "module.options.set" to write("Sets an option of a feature; module_features_list shows what it takes.", """{"type":"object","properties":{"id":{"type":"string"},"key":{"type":"string"},"value":{}},"required":["id","key","value"],"additionalProperties":false}""", run = ::setOption),
         "module.settings.get" to read("Returns the module's settings.") { settings() },
@@ -75,6 +84,7 @@ internal class ManagementEndpoints(
             mcp.reset()
             config.clear()
             failures.clear()
+            features.descriptors.forEach { records(it.id).clear() }
             recorder.forget()
             boot.setSafeMode(false)
             onMain {
@@ -101,9 +111,15 @@ internal class ManagementEndpoints(
         endpoints.forEach { (id, e) -> array.put(JSONObject().put("id", id).put("effect", if (e.write) "WRITE" else "READ")) }
     }
 
+    /** Blocks. */
     fun call(id: String, input: JSONObject): JSONObject {
-        val endpoint = endpoints[id] ?: throw BridgeError("NOT_FOUND", "Unknown endpoint: $id")
-        return endpoint.call(id, input)
+        endpoints[id]?.let { return it.call(id, input) }
+        if (capabilities.ownerType(id) == null) throw BridgeError("NOT_FOUND", "Unknown endpoint: $id")
+        // The page may use what other callers may; docs/10 section 5.
+        return when (val result = capabilities.dynamic.callJson(id, input, Caller.WebUi).execute()) {
+            is CapResult.Ok -> result.value
+            is CapResult.Err -> throw BridgeError(result.error.code.name, result.error.message)
+        }
     }
 
     private fun setFeature(input: JSONObject): Map<String, Any?> {
@@ -220,6 +236,7 @@ internal class ManagementEndpoints(
             "installed" to state.installed,
             "restartRequired" to state.restartRequired,
             "options" to options,
+            "hasRecords" to !records(d.id).isEmpty,
             "reasons" to state.reasons.map(::describe),
         )
     }

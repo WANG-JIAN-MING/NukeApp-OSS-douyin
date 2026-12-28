@@ -373,36 +373,40 @@ class ChatTest {
     @Test fun claimsGoOnToTheEnd() {
         val scope = FakeScope()
         val ends = ArrayList<CapResult<ClaimReport>>()
-        fun answer(result: CapResult<ClaimReport>) = scope.calls.last().callback(result)
-        scope.claimAll(ClaimSparks) { ends += it }
-        answer(CapResult.Ok(report(4, 2, details = listOf("a"))))
-        answer(CapResult.Ok(report(8, 3, details = listOf("b"))))
-        assertEquals(listOf(0, 4, 8), scope.calls.map { (it.request as ClaimRequest).skip })
-        assertEquals(0, ends.size)
-        answer(CapResult.Ok(report(8, 1)))
-        val sum = (ends.single() as CapResult.Ok).value
-        assertEquals("no way ahead", listOf(6, 3, 3, 3, 3, 3), with(sum) { listOf(claimed, scanned, already, failed, unknown, unavailable) })
-        scope.tellClaimed("x", ends.single())
+        fun claim(vararg answers: CapResult<ClaimReport>): CapResult<ClaimReport> {
+            scope.asked.clear()
+            scope.answer = { _, _ -> answers[scope.asked.size - 1] }
+            scope.claimAll(ClaimSparks) { ends += it }
+            scope.runPosted()
+            return ends.last()
+        }
+        val busy = CapResult.Err(CapError(ErrorCode.NOT_READY, "busy"))
+        val all = claim(CapResult.Ok(report(4, 2, details = listOf("a"))), CapResult.Ok(report(8, 3, details = listOf("b"))), CapResult.Ok(report(8, 1)))
+        assertEquals("no way ahead ends it", listOf(0, 4, 8), scope.asked.map { (it as ClaimRequest).skip })
+        assertEquals(listOf(6, 3, 3, 3, 3, 3), with((all as CapResult.Ok).value) { listOf(claimed, scanned, already, failed, unknown, unavailable) })
+        scope.tellClaimed("x", all)
         assertEquals("x, 6, 3, 9, \na", scope.toasts.last())
         scope.tellClaimed("x", CapResult.Ok(ClaimReport(0, null, 0, 0, 0, 0, 0, 0, emptyList())))
         assertEquals("x", scope.toasts.last())
-        scope.claimAll(ClaimSparks) { ends += it }
-        answer(CapResult.Err(CapError(ErrorCode.NOT_READY, "busy")))
-        scope.tellClaimed("x", ends.last())
+        scope.tellClaimed("x", claim(busy))
         assertEquals("x, busy", scope.toasts.last())
+        val part = (claim(CapResult.Ok(report(4, 2)), busy) as CapResult.Ok).value
+        assertEquals("what was claimed before an error counts", listOf(2, listOf("busy")), listOf(part.claimed, part.details))
     }
 
     @Test fun contactsComeInPages() {
         val scope = FakeScope()
         val results = ArrayList<CapResult<List<Group>>>()
         fun groups(count: Int) = CapResult.Ok(ListGroups.Response(List(count) { Group(Peer(PeerType.GROUP, "$it"), "g", null) }, 507))
+        scope.answer = { _, request -> groups(if ((request as ListGroups.Request).offset == 0) 500 else 7) }
         scope.allGroups { results += it }
-        scope.calls.last().callback(groups(500))
-        assertEquals(listOf(0, 500), scope.calls.map { (it.request as ListGroups.Request).offset })
-        scope.calls.last().callback(groups(7))
+        assertEquals("on the main thread", 0, results.size)
+        scope.runPosted()
+        assertEquals(listOf(0, 500), scope.asked.map { (it as ListGroups.Request).offset })
         assertEquals(507, (results.single() as CapResult.Ok).value.size)
+        scope.answer = { _, _ -> CapResult.Err(CapError(ErrorCode.NOT_READY, "")) }
         scope.allGroups { results += it }
-        scope.calls.last().callback(CapResult.Err(CapError(ErrorCode.NOT_READY, "")))
+        scope.runPosted()
         assertEquals(true, results.last() is CapResult.Err)
     }
 
@@ -462,12 +466,13 @@ class ChatTest {
     @Test fun aTapOnForwardAsksForFriends() {
         val scope = FakeScope(voiceQueries).install(ForwardVoice)
         var passed = 0
+        scope.answer = { _, _ -> CapResult.Err(CapError(ErrorCode.NOT_READY, "")) }
         scope.call(forward, null, receiver = Tap(BaseContent(), whole())) { passed++ }
-        assertEquals(listOf(1, 0), listOf(passed, scope.calls.size))
+        assertEquals(listOf(1, 0), listOf(passed, scope.asked.size))
         scope.call(forward, null, receiver = Tap(voice(), whole())) { passed++ }
-        assertEquals(listOf(1, 1, 0), listOf(passed, scope.calls.size, scope.toasts.size))
+        assertEquals(listOf(1, 1, 0), listOf(passed, scope.asked.size, scope.toasts.size))
         for (tap in listOf(Tap(voice(), null), Tap(voice(), whole { msgStatus = 1 }), Tap(voice().apply { duration = 0 }, whole()), Tap(voice().apply { url = null }, whole()))) scope.call(forward, null, receiver = tap) { passed++ }
-        assertEquals(listOf(1, 1, 4), listOf(passed, scope.calls.size, scope.toasts.size))
+        assertEquals(listOf(1, 1, 4), listOf(passed, scope.asked.size, scope.toasts.size))
     }
 
     /** Sends to these; the ends are in [Forwarding.ends]. */

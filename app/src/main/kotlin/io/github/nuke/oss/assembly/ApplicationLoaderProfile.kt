@@ -17,6 +17,7 @@ import io.github.nuke.oss.host.storage.BootGuard
 import io.github.nuke.oss.host.storage.ConfigStore
 import io.github.nuke.oss.host.storage.ConfigWatcher
 import io.github.nuke.oss.host.storage.FailureStore
+import io.github.nuke.oss.host.storage.RecordBook
 import io.github.nuke.oss.i18n.StringTable
 import io.github.nuke.oss.i18n.Strings
 import io.github.nuke.oss.loader.SignatureGuard
@@ -224,7 +225,7 @@ class ApplicationLoaderProfile : LoaderProfile {
                     { services.im()?.uid },
                 ) { token -> ModuleTools(endpoints.endpoints).tools(token) }
                 mcp = server
-                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read) { scan.rescan() }
+                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }) { scan.rescan() }
                 queries.listen { backend?.emit("queries.changed") }
                 backend = AppBridgeBackend(
                     endpoints::list, endpoints::call, info, { store.current.language.key },

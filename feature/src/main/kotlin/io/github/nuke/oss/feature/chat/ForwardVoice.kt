@@ -13,7 +13,6 @@ import io.github.nuke.oss.feature.common.allFriends
 import io.github.nuke.oss.feature.common.allGroups
 import io.github.nuke.oss.feature.common.chooseMany
 import io.github.nuke.oss.host.im.Address
-import io.github.nuke.oss.host.im.ContentSender
 import io.github.nuke.oss.host.im.Receipt
 import io.github.nuke.oss.host.reflect.HostProxy
 import io.github.nuke.oss.i18n.R
@@ -100,10 +99,7 @@ object ForwardVoice : FeatureEntry {
 
     /** One after the other. Whatever goes wrong or stays unknown ends it, and nothing is sent twice. */
     internal fun FeatureScope.sendAll(voice: VoiceContent, receivers: List<Receiver>, onEnd: () -> Unit) {
-        val sender = ContentSender(
-            queries.method(MessageQueries.NewSender), queries.method(MessageQueries.SetContent), queries.method(MessageQueries.SetUser),
-            queries.method(MessageQueries.Send), queries.field(MessageQueries.SenderTask), queries.field(MessageQueries.TaskConversation),
-        )
+        val sender = contentSender()
         fun end(text: Int, vararg args: Any) {
             onEnd()
             ui.toast(text, *args)
