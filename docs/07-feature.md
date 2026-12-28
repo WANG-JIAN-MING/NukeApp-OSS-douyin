@@ -166,11 +166,16 @@ override fun FeatureScope.install() {
 4. 文案全部移入 `:i18n`，补齐三种语言。
 5. 旧版的测试说明了功能该做什么，照着写新测试。
 
-已迁移（都还没有在真机上验证）：
+旧版的功能已全部迁移，共 112 项，都还没有在真机上验证；清单见 [第三阶段真机测试](testing-phase3.md)。没有迁移的只有脚本功能和 NukePatcher，它们按计划移除。
+
+新增功能时可以参考这几种典型写法：
 
 | ID | 做法 |
 |---|---|
-| `gestures.disable_double_tap_like` | 不执行 `GestureQueries.DoubleTapLike`；默认开启 |
-| `quality.force_high` | `PlayerQueries.SetBitrateQuality` 的第一个参数与 `GetBitrateQuality` 的结果总是 1 |
-| `ads.skip_splash` | 开屏广告页创建后打开主界面并关闭它；`onCreate` 可能继承自公共父类，所以先看接收者的类型 |
-| `sharing.trim_panel` | `ShareQueries.ShowActions` 收到列表时去掉选中的操作；操作名是抖音自己的，来自条目的 `LIZ.LJIIIZ()` |
+| `ads.skip_mini_app_popups` | 最简单的一种：不执行一个方法 |
+| `quality.force_high` | 改写参数和返回值 |
+| `sharing.trim_panel` | 带选项，过滤抖音的列表 |
+| `gestures.confirm_taps` | 每个操作各自可选的查询；先拦下调用，用户同意后原样再调用一次 |
+| `sharing.friend_groups` | 后台取数据、主线程调用抖音、向界面添加内容并在关闭时移除 |
+| `chat.auto_streak` | 定时工作与运行记录 |
+| `ads.skip_mini_app_videos` | 运行在小程序进程里 |

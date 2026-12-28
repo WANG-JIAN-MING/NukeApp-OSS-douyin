@@ -109,6 +109,9 @@ object AppQueries {
         }
     })
 
+    /** Knows whether the mode for teenagers is on, and offers it. */
+    object TeenMode : HostClass("com.ss.android.ugc.aweme.im.sdk.relations.IMTeenModeManager")
+
     /** Writes objects as JSON. */
     object GsonBuilder : HostClass("com.google.gson.GsonBuilder")
 }

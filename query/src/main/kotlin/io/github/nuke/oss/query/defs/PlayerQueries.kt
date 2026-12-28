@@ -126,4 +126,13 @@ object PlayerQueries {
     /** The two bars that show how far a video is. */
     object SeekBar : HostClass("com.ss.android.ugc.aweme.feed.ui.seekbar.CustomizedUISeekBar")
     object ProSeekBar : HostClass("com.ss.android.ugc.aweme.o.seekbar.views.seekbar.ProSeekBarView")
+
+    /** Whether the mode to only listen takes a video. */
+    object MayListen : MethodQuery(version = 1, {
+        matcher {
+            returnType = "boolean"
+            paramTypes(AWEME, "java.lang.String")
+            usingEqStrings("listen_video_status")
+        }
+    })
 }

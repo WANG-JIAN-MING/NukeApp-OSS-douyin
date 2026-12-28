@@ -15,14 +15,12 @@ internal val Context.isNight: Boolean get() = resources.configuration.uiMode and
 internal fun dialogFor(activity: Activity): AlertDialog.Builder =
     AlertDialog.Builder(activity, if (activity.isNight) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
 
-/** Main thread. Shows [text] with one action beside "cancel". */
-internal fun FeatureScope.ask(title: Int, text: CharSequence, action: Int, onAction: () -> Unit) {
-    ui.show {
-        dialogFor(it).setTitle(Strings.get(title)).setMessage(text).setNegativeButton(android.R.string.cancel, null)
-            // Through the scope, so that a failure does not reach Douyin.
-            .setPositiveButton(Strings.get(action)) { _, _ -> post(action = onAction) }.create()
-    }
-}
+/** Main thread. Shows [text] with one action beside "cancel"; false when there is nothing to show it on. */
+internal fun FeatureScope.ask(title: Int, text: CharSequence, action: Int, onAction: () -> Unit): Boolean = ui.show {
+    dialogFor(it).setTitle(Strings.get(title)).setMessage(text).setNegativeButton(android.R.string.cancel, null)
+        // Through the scope, so that a failure does not reach Douyin.
+        .setPositiveButton(Strings.get(action)) { _, _ -> post(action = onAction) }.create()
+} != null
 
 /** Main thread. Shows [items] to choose one of; false when there is nothing to show them on. */
 internal fun FeatureScope.choose(title: Int, items: List<CharSequence>, onChoice: (Int) -> Unit): Boolean = ui.show {

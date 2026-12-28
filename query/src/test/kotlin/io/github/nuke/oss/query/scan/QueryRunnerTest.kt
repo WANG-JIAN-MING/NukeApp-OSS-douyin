@@ -141,6 +141,19 @@ class QueryRunnerTest {
         assertTrue(cause, "UndeclaredQueryException" in cause && "s.Owner" in cause)
     }
 
+    @Test fun upstreamResultsLeadToOthers() {
+        val known = QueryNode("s.KnownClass", KnownClass, emptyList())
+        val both = QueryNode("s.Upper", Upper, listOf("s.Length", "s.KnownClass"))
+        found[Upper] = { context ->
+            assertEquals(listOf("length", "int", "java.lang.Object"), listOf(context.nameOf(Length), context.returnTypeOf(Length), context.superclassOf(KnownClass)))
+            listOf(upper)
+        }
+        assertEquals(QueryStatus.OK, run(owner, len, known, both).getValue("s.Upper").status)
+        val undeclared = run(owner, len, known, up).getValue("s.Upper")
+        assertEquals(QueryStatus.ERROR, undeclared.status)
+        assertTrue(undeclared.cause, "s.KnownClass" in undeclared.cause.orEmpty())
+    }
+
     @Test fun knownClassesNeedNoScanner() {
         val known = listOf(KnownClass, KnownMethod, KnownField)
         val lost = listOf(LostClass, LostMethod, LostField)

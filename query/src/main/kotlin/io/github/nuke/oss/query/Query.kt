@@ -3,6 +3,7 @@ package io.github.nuke.oss.query
 import org.luckypray.dexkit.query.FindClass
 import org.luckypray.dexkit.query.FindField
 import org.luckypray.dexkit.query.FindMethod
+import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.MethodData
 
 /**
@@ -34,7 +35,10 @@ abstract class MethodQuery(version: Int, val find: FindMethod.(QueryContext) -> 
 sealed class SingleFieldQuery(version: Int) : Query(version)
 
 /** Found by DexKit. Only for what [HostField] cannot find. */
-abstract class FieldQuery(version: Int, val find: FindField.(QueryContext) -> Unit) : SingleFieldQuery(version)
+abstract class FieldQuery(version: Int, val find: FindField.(QueryContext) -> Unit) : SingleFieldQuery(version) {
+    /** The same as for a [MethodQuery]. */
+    internal open fun accepts(field: FieldData): Boolean = true
+}
 
 /** As many methods as [count] allows. */
 abstract class MethodsQuery(version: Int, val count: IntRange, val find: FindMethod.(QueryContext) -> Unit) : Query(version) {
@@ -56,4 +60,10 @@ interface QueryContext {
     /** The types of the method's parameters, in source form. */
     fun parametersOf(query: MethodQuery): List<String>
     fun returnTypeOf(query: MethodQuery): String
+
+    /** The method's name in this version of the host, for the same method of another class. */
+    fun nameOf(query: MethodQuery): String
+
+    /** The class that a known one extends. */
+    fun superclassOf(query: HostClass): String
 }

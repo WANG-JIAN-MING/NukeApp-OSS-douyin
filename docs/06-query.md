@@ -38,6 +38,16 @@ object PanelShow : MethodQuery(version = 1, { ctx ->
 })
 ```
 
+`ctx` 能给出上游的类名（`className`），方法的描述符、所属类、名字、参数和返回类型（`descriptor`、`ownerOf`、`nameOf`、`parametersOf`、`returnTypeOf`），以及已知类的父类（`superclassOf`）。
+
+匹配器说不清的条件（例如"没有用到某个字符串"）写在 `accepts` 里，它在匹配之后逐个筛选：
+
+```kotlin
+object Action : FieldQuery(version = 1, { ... }) {
+    override fun accepts(field: FieldData): Boolean = !Modifier.isFinal(field.modifiers)
+}
+```
+
 KSP 只能读取声明与注解，读不到构造器参数之类的表达式，所以查询之间的依赖必须写成 `@DependsOn` 注解；`ctx` 只允许取 `@DependsOn` 中列出的上游结果。`version` 与匹配规则只在运行时使用，写在构造器参数里即可。
 
 ### 查询种类
@@ -68,6 +78,7 @@ object SplashPage : HostClass(SPLASH)
 - `*` 表示被混淆的名字或任意一个类型，`(...)` 表示任意参数。不带包名的类型属于 `java.lang`，嵌套类写作 `java.util.Map$Entry`。
 - 写出的修饰符必须具备，没写的不限；除 `<init>` 外必须写返回类型。
 - 写明名字的成员可以是继承来的；名字为 `*` 时只在该类自身查找。
+- 编译器生成的桥接方法不算数，除非没有别的方法匹配。
 - 匹配不到为 `NOT_FOUND`，匹配到多个为 `AMBIGUOUS`。
 
 模块里没有抖音的 Stub，要调用的方法和要读写的字段也从这里取得：抖音改了接口时，依赖它的能力或功能被锁定，而不是在调用时才出错。见 [12](12-host-access.md)。

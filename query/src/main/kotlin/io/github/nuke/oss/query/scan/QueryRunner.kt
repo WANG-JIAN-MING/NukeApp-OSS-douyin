@@ -115,12 +115,20 @@ class QueryRunner(private val nodes: List<QueryNode>, private val resolver: Reso
         override fun parametersOf(query: MethodQuery): List<String> = Descriptors.member(result(query)).parameters.orEmpty()
         override fun returnTypeOf(query: MethodQuery): String = Descriptors.member(result(query)).type
 
-        private fun result(query: Query): String {
+        override fun nameOf(query: MethodQuery): String = Descriptors.member(result(query)).name
+        override fun superclassOf(query: HostClass): String {
+            declared(query)
+            return checkNotNull((resolver.resolve(query, emptyList()).single() as Class<*>).superclass) { "${query.className} extends nothing" }.name
+        }
+
+        private fun result(query: Query): String = results.getValue(declared(query)).result.single()
+
+        private fun declared(query: Query): String {
             val id = nodes.firstOrNull { it.query === query }?.id
             if (id == null || id !in node.dependsOn) {
                 throw UndeclaredQueryException("${node.id} uses ${id ?: query.javaClass.name} without @DependsOn")
             }
-            return results.getValue(id).result.single()
+            return id
         }
     }
 }

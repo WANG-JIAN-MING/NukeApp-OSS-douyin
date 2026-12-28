@@ -30,7 +30,7 @@ class DexKitScanner(hostLoader: ClassLoader, nativeDir: String?) : Scanner {
         is ClassQuery -> bridge.findClass(FindClass().apply { query.find(this, context) }).map { it.descriptor }
         is MethodQuery -> bridge.findMethod(FindMethod().apply { query.find(this, context) }).filter(query::accepts).map { it.descriptor }
         is MethodsQuery -> bridge.findMethod(FindMethod().apply { query.find(this, context) }).map { it.descriptor }
-        is FieldQuery -> bridge.findField(FindField().apply { query.find(this, context) }).map { it.descriptor }
+        is FieldQuery -> bridge.findField(FindField().apply { query.find(this, context) }).filter(query::accepts).map { it.descriptor }
         is HostClass, is HostMethod, is HostField -> error("Found by reflection")
     }
 
