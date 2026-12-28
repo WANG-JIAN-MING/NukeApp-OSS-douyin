@@ -1,7 +1,9 @@
-import { Component, type ReactNode, StrictMode, useEffect, useMemo, useSyncExternalStore } from "react";
+import { Component, type ReactNode, StrictMode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { Bridge } from "./bridge/client";
 import { AppContext, useApp } from "./context";
+import { Restart } from "./components/Restart";
+import { Welcome } from "./components/Welcome";
 import { translator } from "./i18n/i18n";
 import { accentVars, installPress, LayerContext, Page, Pages, Wallpaper } from "./nukeui";
 import { About } from "./pages/About";
@@ -18,15 +20,25 @@ import "./app.css";
 const PAGES: Record<string, (props: { back(): void }) => ReactNode> = { device: Device, diagnostics: Diagnostics, mcp: Mcp, settings: Settings, about: About };
 
 function Shell() {
-  const { state } = useApp();
+  const { state, store } = useApp();
+  // Decided when the page opens: clearing the data does not bring it up at once.
+  const [welcome, setWelcome] = useState(state.settings?.welcomed === false);
   if (state.mode === "standalone") return <Standalone />;
+  const welcomed = () => {
+    setWelcome(false);
+    void store.setSettings({ welcomed: true });
+  };
   return (
-    <Pages home={(open) => <Home open={open} />}>
-      {(page, back) => {
-        const Known = PAGES[page];
-        return Known ? <Known back={back} /> : <Category id={page.replace("category:", "")} back={back} />;
-      }}
-    </Pages>
+    <>
+      <Pages home={(open) => <Home open={open} />}>
+        {(page, back) => {
+          const Known = PAGES[page];
+          return Known ? <Known back={back} /> : <Category id={page.replace("category:", "")} back={back} />;
+        }}
+      </Pages>
+      {welcome && <Welcome onClose={welcomed} />}
+      {state.leaving && <Restart leaving onClose={() => void store.close()} />}
+    </>
   );
 }
 

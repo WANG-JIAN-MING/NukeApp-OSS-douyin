@@ -1,5 +1,6 @@
 package io.github.nuke.oss.assembly
 
+import android.app.Activity
 import android.app.Application
 import android.os.Build
 import android.os.Handler
@@ -184,13 +185,12 @@ class ApplicationLoaderProfile : LoaderProfile {
             features.set(manager)
 
             if (main) {
-                val dialog = ScanDialog(
-                    restart = {
-                        // Leaving on purpose is not a crashed start.
-                        recorder.contained("system.boot_marker", Unit) { guard.finish() }
-                        HostRestart.restart(it)
-                    },
-                ) {
+                val restart: (Activity) -> Unit = {
+                    // Leaving on purpose is not a crashed start.
+                    recorder.contained("system.boot_marker", Unit) { guard.finish() }
+                    recorder.contained("system.restart", Unit) { HostRestart.restart(it) }
+                }
+                val dialog = ScanDialog(restart, { UiEnvironment.current?.open }) {
                     recorder.record(OwnerType.SYSTEM, "system.init", FailurePhase.STARTUP, it)
                     Log.e("scan_notice_failed", it)
                 }
@@ -226,13 +226,13 @@ class ApplicationLoaderProfile : LoaderProfile {
                     { services.im()?.uid },
                 ) { token -> ModuleTools(endpoints.endpoints).tools(token) }
                 mcp = server
-                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} }, mapOf(DeviceCheck.endpoint(env.artifact), linkEndpoint(app::openLink)))
+                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} }, mapOf(DeviceCheck.endpoint(env.artifact), linkEndpoint(app::openLink)) + Templates.endpoints(store) { mainThread.runAndWait {} })
                 queries.listen { backend?.emit("queries.changed") }
                 backend = AppBridgeBackend(
                     endpoints::list, endpoints::call, info, { store.current.language.key },
                     { StringTable.keys.associateWith { Strings.byName(it) } },
                 )
-                UiEnvironment.current = UiEnvironment(backend, { resources.resources }, { store.current.theme.night }, BuildConfig.DEBUG) {
+                UiEnvironment.current = UiEnvironment(backend, { resources.resources }, { store.current.theme.night }, BuildConfig.DEBUG, restart) {
                     recorder.record(OwnerType.SYSTEM, "system.settings_entry", FailurePhase.STARTUP, it)
                     Log.e("settings_failed", it)
                 }
@@ -305,6 +305,21 @@ class ApplicationLoaderProfile : LoaderProfile {
         "android" to Build.VERSION.RELEASE,
         "sdk" to Build.VERSION.SDK_INT,
         "abi" to Build.SUPPORTED_ABIS.firstOrNull(),
+        "device" to deviceInfo(),
+    )
+
+    /** What tells one phone model from another, and nothing that tells one phone from another. */
+    private fun deviceInfo(): Map<String, Any?> = mapOf(
+        "brand" to Build.BRAND,
+        "manufacturer" to Build.MANUFACTURER,
+        "model" to Build.MODEL,
+        "device" to Build.DEVICE,
+        "soc" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE,
+        "abis" to Build.SUPPORTED_ABIS.toList(),
+        "securityPatch" to Build.VERSION.SECURITY_PATCH,
+        "build" to Build.DISPLAY,
+        "buildType" to "${Build.TYPE}/${Build.TAGS}",
+        "kernel" to System.getProperty("os.version"),
     )
 
     /** What native/zygisk/src/record.rs wrote when this process started. Its last line comes after the entry returned, thus before this. */

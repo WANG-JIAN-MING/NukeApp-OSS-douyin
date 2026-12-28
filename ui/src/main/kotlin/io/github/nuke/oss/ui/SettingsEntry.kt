@@ -28,6 +28,7 @@ class SettingsEntry : FeatureEntry {
         val launcher = SettingsLauncher(::failed) { activity, onClosed ->
             SettingsDialog(activity, checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" }, pictures, onClosed).also { it.show() }
         }
+        UiEnvironment.current?.open = launcher::openOn
         val row = RowOnPage(launcher::openOn)
         val activity = Activity::class.java
         after(

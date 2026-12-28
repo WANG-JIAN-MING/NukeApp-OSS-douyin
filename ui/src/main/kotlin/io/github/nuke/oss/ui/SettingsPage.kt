@@ -49,6 +49,8 @@ class SettingsPage(
     private val window: Window,
     /** Null where nothing of the page takes a picture. */
     private val pictures: PicturePicker?,
+    /** Starts the host again; null where there is none. */
+    private val restart: ((Activity) -> Unit)?,
     /** The page, or its failure, asks to be closed. */
     private val onClose: () -> Unit,
 ) : AutoCloseable {
@@ -184,6 +186,8 @@ class SettingsPage(
         override fun pickPicture(side: Int) = activity.runOnUiThread {
             if (!released) pictures?.pick(activity, side) { data, error -> session.notify("ui.picturePicked", JSONObject().put("data", data).put("error", error)) }
         }
+
+        override fun restart() = activity.runOnUiThread { if (!released) restart?.invoke(activity) }
 
         override fun environment(): JSONObject {
             pageReady = true

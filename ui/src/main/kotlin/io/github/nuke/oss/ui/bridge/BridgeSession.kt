@@ -20,6 +20,9 @@ interface UiHost {
     /** Lets the user choose a picture, at most [side] pixels wide and high; ui.picturePicked tells which. */
     fun pickPicture(side: Int)
 
+    /** Starts Douyin again. */
+    fun restart()
+
     /** Theme and window insets, merged into the ui.init result. */
     fun environment(): JSONObject
 }
@@ -119,6 +122,7 @@ class BridgeSession(
                 val side = params.opt("side") as? Int ?: throw RpcError(INVALID_PARAMS, "side must be a number")
                 host.pickPicture(side.coerceIn(1, MAX_PICTURE_SIDE))
             }
+            "ui.restart" -> JSONObject.NULL.also { host.restart() }
             "cap.list" -> backend.list()
             "cap.call" -> {
                 val input = params.opt("input") ?: JSONObject()

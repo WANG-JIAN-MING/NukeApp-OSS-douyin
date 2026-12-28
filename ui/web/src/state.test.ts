@@ -248,6 +248,48 @@ test("the module's own app loads nothing from the host", async () => {
   expect(store.get().notice).toMatchObject({ key: "web_host_missing" });
 });
 
+test("leaving asks about a restart that is new, and only once", async () => {
+  await ready(feature({ hotToggle: false, restartRequired: true }));
+  store.close();
+  expect([store.get().leaving, closed]).toEqual([false, 1]);
+  await ready(feature({ hotToggle: false }));
+  store.setEnabled("misc.x", true);
+  await settle();
+  store.close();
+  // What is under way decides whether there is something to ask.
+  expect([store.get().leaving, closed]).toEqual([false, 1]);
+  take("module.features.set").resolve(feature({ enabled: true, restartRequired: true }));
+  await settle();
+  expect([store.get().leaving, closed]).toEqual([true, 1]);
+  store.close();
+  expect(closed).toBe(2);
+});
+
+test("safe mode for the next start is worth the question, too", async () => {
+  await ready();
+  void store.setSafeMode(true);
+  await settle();
+  take("module.safe_mode.set").resolve({});
+  await settle();
+  take("module.diagnostics.get").resolve({ failures: [], safeMode: false, safeModeNextStart: true });
+  await settle();
+  store.close();
+  expect([store.get().leaving, closed]).toEqual([true, 0]);
+});
+
+test("a template shows what it switched on", async () => {
+  await ready();
+  void store.applyTemplate("essentials");
+  await settle();
+  const apply = take("module.templates.apply");
+  expect(apply.input).toEqual({ id: "essentials" });
+  apply.resolve({});
+  await settle();
+  take("module.features.list").resolve({ features: [feature({ enabled: true })] });
+  await settle();
+  expect(current().enabled).toBe(true);
+});
+
 const mcp = (patch = {}) => ({ enabled: false, running: false, error: null, port: 8722, lan: false, addresses: [], safeMode: false, damaged: false, destructive: [], tokens: [], ...patch });
 
 test("the MCP server is loaded when it is needed", async () => {

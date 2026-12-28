@@ -13,6 +13,7 @@ class BridgeSessionTest {
     private var listener: ((String, JSONObject) -> Unit)? = null
     private var answer: (String, JSONObject) -> JSONObject = { id, input -> JSONObject().put("id", id).put("input", input) }
     private var closed = 0
+    private var restarts = 0
     private val toasts = mutableListOf<String>()
     private val haptics = mutableListOf<Boolean>()
     private val sides = mutableListOf<Int>()
@@ -31,6 +32,7 @@ class BridgeSessionTest {
         override fun haptic(toggle: Boolean) { haptics += toggle }
         override fun toast(key: String) { toasts += key }
         override fun pickPicture(side: Int) { sides += side }
+        override fun restart() { restarts++ }
         override fun environment() = JSONObject().put("theme", "dark")
     }
     private val session = BridgeSession(backend, { it.run() }, { scripts += it }, host)
@@ -69,6 +71,9 @@ class BridgeSessionTest {
         assertTrue(reply().isNull("result"))
         request("ui.close")
         assertEquals(1, closed)
+        assertEquals(0, restarts)
+        request("ui.restart")
+        assertEquals(1, restarts)
     }
 
     @Test fun aPictureIsAskedForInTheRightSize() {

@@ -3,7 +3,7 @@ import { mount } from "../App";
 import { BridgeFailure, type Bridge } from "../bridge/client";
 import type { AppStatus, Diagnostics, Endpoints, Feature, FeatureOption, Json, LockReason, McpState, Queries, Settings } from "../bridge/protocol";
 
-// A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, app=<state>, alert, caution, and
+// A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, app=<state>, welcome, alert, caution, and
 // open=<text>|<text>…, which clicks the topmost button with each text in turn; accent=rrggbb, and picture with blur, dim, card
 // and cardblur for the look.
 const query = new URLSearchParams(location.search);
@@ -48,7 +48,7 @@ let features: Feature[] = query.has("empty") ? [] : [
 let settings: Settings = { language: (query.get("lang") ?? "system") as Settings["language"], developerMode: false, haptics: false,
   theme: (query.get("theme") ?? "light") as Settings["theme"], accent: query.get("accent") && `#${query.get("accent")}`, recentAccents: ["#123456", "#FEDCBA"],
   backgroundBlur: Number(query.get("blur") ?? 0), backgroundDim: Number(query.get("dim") ?? 0), cardOpacity: Number(query.get("card") ?? 100), cardBlur: query.has("cardblur"),
-  welcomed: true, hasBackground: query.has("picture") };
+  welcomed: !query.has("welcome"), hasBackground: query.has("picture") };
 let diagnostics: Diagnostics = { safeMode: false, safeModeNextStart: false, failures: query.has("empty") ? [] : [{
   ownerType: "FEATURE", ownerId: "feed.auto_like", phase: "BEFORE_CALLBACK", errorClass: "java.lang.NoSuchMethodError", message: "x",
   stackTrace: `java.lang.NoSuchMethodError: ${"com.example.VeryLongClassName".repeat(6)}\n${"\tat a.b.C.d(C.kt:1)\n".repeat(30)}`,
@@ -162,6 +162,8 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
   "module.mcp.tokens.revoke": ({ id }) => { mcp = { ...mcp, tokens: mcp.tokens.filter((k) => k.id !== id) }; return {}; },
   "module.mcp.tokens.revoke_all": () => { mcp = { ...mcp, tokens: [] }; return {}; },
   "module.mcp.reset": () => (mcp = { ...mcp, damaged: false, enabled: false, running: false, tokens: [] }),
+  "module.templates.get": () => ({ templates: [{ id: "essentials", features: Array(7).fill("") }, { id: "recommended", features: Array(22).fill("") }] }),
+  "module.templates.apply": () => ({}),
   "module.link.open": () => ({}),
   "app.status.get": () => app,
   "app.icon.set": ({ shown }) => { app = { ...app, iconShown: shown }; return {}; },

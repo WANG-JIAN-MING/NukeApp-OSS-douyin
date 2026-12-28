@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { Language, Settings } from "../bridge/protocol";
+import type { Settings } from "../bridge/protocol";
+import { LanguageRow } from "../components/LanguageRow";
 import { useApp } from "../context";
 import { Badge, ColorDialog, DEFAULT_ACCENT, Empty, Group, NavRow, Page, Row, SelectRow, SliderRow, Swatch, SwitchRow, withRecent } from "../nukeui";
 
@@ -13,12 +14,6 @@ export function Appearance({ back }: { back(): void }) {
   const themes: { value: Settings["theme"]; text: string }[] = [
     { value: "system", text: t("web_language_system") }, { value: "light", text: t("web_theme_light") }, { value: "dark", text: t("web_theme_dark") },
   ];
-  const languages: { value: Language; text: string }[] = [
-    { value: "system", text: t("web_language_system") },
-    { value: "zh-Hans", text: t("web_language_hans") },
-    { value: "zh-Hant", text: t("web_language_hant") },
-    { value: "en", text: t("web_language_en") },
-  ];
   const accent = s.accent ?? DEFAULT_ACCENT;
   const slide = (name: "backgroundBlur" | "backgroundDim" | "cardOpacity") => ({
     value: s[name], onChange: (value: number) => store.preview({ [name]: value }), onDone: (value: number) => void store.setSettings({ [name]: value }),
@@ -27,7 +22,7 @@ export function Appearance({ back }: { back(): void }) {
     <Page title={title} back={back} backLabel={t("web_back")}>
       <Group lines={64}>
         <SelectRow title={t("web_theme")} icon={<Badge icon="theme" />} value={s.theme} options={themes} onChange={(theme) => void store.setSettings({ theme })} />
-        <SelectRow title={t("web_language")} icon={<Badge icon="language" />} value={s.language} options={languages} onChange={(v) => void store.setLanguage(v)} />
+        <LanguageRow icon={<Badge icon="language" />} />
         <NavRow title={t("web_accent")} icon={<Swatch color={accent} />} status={accent} onClick={() => setChoosing(true)} />
         <SwitchRow
           title={t("web_haptics")} subtitle={t("web_haptics_desc")} icon={<Badge icon="vibrate" />} on={s.haptics}

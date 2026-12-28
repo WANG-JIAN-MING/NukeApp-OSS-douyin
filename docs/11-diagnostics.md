@@ -105,7 +105,7 @@ bootstrap_returned | bootstrap_failed:<原因> | skipped:crashed starts
 |---|---|
 | 构建 | 模块版本、构建 ID、构建类型 |
 | 加载 | 加载方式、框架名与 API 版本、Zygisk 启动记录 |
-| 设备 | Android 版本、SDK、ABI |
+| 设备 | Android 版本、SDK、ABI；品牌、型号、芯片、安全补丁、系统版本号、内核。都只能区分机型，不能区分具体哪一台 |
 | 宿主 | 抖音版本、宿主代码身份摘要 |
 | 查询 | 总数、成功、失败、待扫描；失败项的 ID 与状态 |
 | 可用性 | 所有非 `AVAILABLE` 主体及原因链 |

@@ -1,5 +1,5 @@
 import { type Bridge, BridgeFailure, endpoint } from "./bridge/client";
-import type { Account, AppStatus, Capability, DeviceReport, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Theme, TokenSpec } from "./bridge/protocol";
+import type { Account, AppStatus, Capability, DeviceReport, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Template, Theme, TokenSpec } from "./bridge/protocol";
 import type { StringKey } from "./i18n/keys.gen";
 
 export interface Notice { kind: "info" | "error"; key: StringKey; detail?: string }
@@ -26,6 +26,8 @@ export interface AppState {
   /** In the module's own app only. */
   app: AppStatus | null;
   notice: Notice | null;
+  /** The page is about to close, and something new waits for a restart. */
+  leaving: boolean;
 }
 
 export const describe = (e: unknown): string =>
@@ -53,11 +55,13 @@ function coalesced(action: () => Promise<void>): () => void {
 export class Store {
   private state: AppState = {
     phase: "loading", error: "", mode: "host", info: { version: "", buildId: "", buildType: "" }, strings: {}, theme: "light",
-    insets: {}, features: null, diagnostics: null, settings: null, background: null, queries: null, capabilities: null, mcp: null, account: null, app: null, notice: null,
+    insets: {}, features: null, diagnostics: null, settings: null, background: null, queries: null, capabilities: null, mcp: null, account: null, app: null, notice: null, leaving: false,
   };
   private readonly subscribers = new Set<() => void>();
   private readonly queues = new Map<string, { tail: Promise<void>; waiting: number }>();
   private readonly layers: (() => void)[] = [];
+  /** What waited for a restart when the page opened; the user knows about that. */
+  private waiting = new Set<string>();
 
   constructor(private readonly bridge: Bridge) {}
 
@@ -95,8 +99,10 @@ export class Store {
       this.set({ phase: "failed", error: describe(e) });
       return;
     }
-    if (this.state.mode === "host") await this.reload();
-    else await Promise.all([this.attempt(() => this.loadSettings()), this.attempt(() => this.loadApp())]);
+    if (this.state.mode === "host") {
+      await this.reload();
+      this.waiting = this.waitingNow();
+    } else await Promise.all([this.attempt(() => this.loadSettings()), this.attempt(() => this.loadApp())]);
     this.set({ phase: "ready" });
   }
 
@@ -421,11 +427,48 @@ export class Store {
     else this.close();
   }
 
-  /** Lets changes that are under way reach the storage first, for at most a second. */
-  close = () => {
-    const send = () => void this.bridge.call("ui.close", {}).catch(() => undefined);
-    if (this.queues.size === 0) return send();
-    const saved = Promise.all([...this.queues.values()].map((q) => q.tail));
-    void Promise.race([saved, new Promise((done) => setTimeout(done, 1000))]).then(send);
-  };
+  private waitingNow(): Set<string> {
+    const { features, diagnostics: d } = this.state;
+    const now = new Set(features?.filter((f) => f.restartRequired).map((f) => f.id));
+    if (d && d.safeMode !== d.safeModeNextStart) now.add("safe mode");
+    return now;
+  }
+
+  /** Runs `then` once changes that are under way have reached the storage, or after a second. */
+  private saved(then: () => void) {
+    if (this.queues.size === 0) return then();
+    const all = Promise.all([...this.queues.values()].map((q) => q.tail));
+    void Promise.race([all, new Promise((done) => setTimeout(done, 1000))]).then(then);
+  }
+
+  /** Closes the page. If something that was changed here needs a restart, it asks about that first, once. */
+  close = () => this.saved(() => {
+    const fresh = [...this.waitingNow()].some((id) => !this.waiting.has(id));
+    if (fresh && !this.state.leaving) this.set({ leaving: true });
+    else void this.bridge.call("ui.close", {}).catch(() => undefined);
+  });
+
+  /** Nothing comes after it, unless it did not work. */
+  async restart(): Promise<void> {
+    await new Promise<void>((done) => this.saved(done));
+    await this.attempt(async () => {
+      await this.bridge.call("ui.restart", {});
+      await new Promise((done) => setTimeout(done, 3000));
+      this.set({ notice: { kind: "error", key: "web_restart_failed" } });
+    });
+  }
+
+  /** Those that new users are offered; none when they cannot be read. */
+  async loadTemplates(): Promise<Template[]> {
+    let templates: Template[] = [];
+    await this.attempt(async () => void ({ templates } = await endpoint(this.bridge, "module.templates.get", {})));
+    return templates;
+  }
+
+  applyTemplate(id: string): Promise<void> {
+    return this.attempt(async () => {
+      await endpoint(this.bridge, "module.templates.apply", { id });
+      await this.loadFeatures();
+    });
+  }
 }

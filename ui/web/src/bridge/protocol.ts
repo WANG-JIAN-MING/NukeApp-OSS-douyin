@@ -142,6 +142,8 @@ export interface AppStatus {
   iconShown: boolean;
 }
 
+export interface Template { id: string; features: string[] }
+
 /** A friend or a group, by the id of the conversation. */
 export interface PeerEntry { id: string; name: string; group: boolean; /** 0 without a streak. */ streakDays: number }
 
@@ -185,6 +187,9 @@ export interface Endpoints {
   "module.account.get": [Empty, Account];
   "module.peers.list": [Empty, { peers: PeerEntry[] }];
   "module.device.check": [Empty, DeviceReport];
+  /** Sets of features for new users. Applying one only switches on. */
+  "module.templates.get": [Empty, { templates: Template[] }];
+  "module.templates.apply": [{ id: string }, Empty];
   "module.link.open": [{ link: "source" | "channel" }, Empty];
   "module.features.list": [Empty, { features: Feature[] }];
   "module.features.records": [{ id: string }, { records: HistoryEntry[] }];
@@ -227,6 +232,8 @@ export interface Methods {
   "ui.toast": [{ key: string }, null];
   /** ui.picturePicked has the answer: `data` is a data URL, and nothing is there when the user chose nothing. */
   "ui.pickPicture": [{ side: number }, null];
+  /** Starts Douyin again, so the page is gone after it. */
+  "ui.restart": [Empty, null];
   "cap.list": [Empty, { id: string; effect: "READ" | "WRITE" }[]];
   "cap.call": [{ id: string; input: unknown }, unknown];
 }

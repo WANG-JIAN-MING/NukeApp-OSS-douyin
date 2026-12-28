@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FailureRecord, LockReason } from "../bridge/protocol";
 import { FailureDialog } from "../components/Failure";
 import { featureState, featureTitle } from "../components/Features";
+import { Restart } from "../components/Restart";
 import { reasonText, TextDialog } from "../components/TextDialog";
 import { useApp } from "../context";
 import type { Translate } from "../i18n/i18n";
@@ -9,7 +10,7 @@ import { Badge, Code, Dialog, Empty, Group, Mark, NavRow, type Open, Page, Pages
 import type { AppState } from "../state";
 import { Device } from "./Device";
 
-type Shown = { report: string } | { failure: FailureRecord } | { id: string; reasons: LockReason[] } | "clear" | null;
+type Shown = { report: string } | { failure: FailureRecord } | { id: string; reasons: LockReason[] } | "clear" | "restart" | null;
 
 export const Diagnostics = ({ back }: { back(): void }) => (
   <Pages home={(open) => <Main back={back} open={open} />}>{(_, close) => <Device back={close} />}</Pages>
@@ -26,11 +27,13 @@ function Main({ back, open }: { back(): void; open: Open }) {
     const text = await store.report();
     if (text !== null) show({ report: text });
   };
+  const waiting = state.features?.filter((f) => f.restartRequired).length ?? 0;
   const missing = state.capabilities?.filter((c) => !c.available) ?? [];
   return (
     <Page title={t("web_tab_diagnostics")} back={back} backLabel={t("web_back")}>
       <Group title={t("web_actions")} lines={64}>
         <Rescan />
+        <NavRow title={t("web_restart")} subtitle={waiting > 0 && t("web_restart_pending", waiting)} icon={<Badge icon="power" />} onClick={() => show("restart")} />
         <NavRow title={t("web_report")} subtitle={t("web_report_desc")} icon={<Badge icon="report" />} onClick={() => void report()} />
         <NavRow title={t("web_device")} subtitle={t("web_device_desc")} icon={<Badge icon="system" />} onClick={() => open("device")} />
         {failures.length > 1 && <Row title={t("web_failures_clear_all")} icon={<Badge icon="bug" />} onClick={() => void store.clearFailures(null)} />}
@@ -60,7 +63,7 @@ function Main({ back, open }: { back(): void; open: Open }) {
           ))}
         </Group>
       )}
-      {shown === "clear" ? (
+      {shown === "restart" ? <Restart onClose={close} /> : shown === "clear" ? (
         <Dialog
           title={t("web_clear_data")} onClose={close}
           actions={[{ text: t("web_cancel") }, { text: t("web_clear"), tone: "danger", run: () => store.clearData() }]}

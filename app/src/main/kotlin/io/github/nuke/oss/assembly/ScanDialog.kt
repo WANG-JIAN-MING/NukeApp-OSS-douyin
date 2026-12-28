@@ -9,8 +9,12 @@ import io.github.nuke.oss.i18n.R
 import io.github.nuke.oss.i18n.Strings
 
 /** Shows a [ScanNotice] as a system dialog inside the host. A failure here must not reach the host. */
-internal class ScanDialog(private val restart: (Activity) -> Unit, private val onFailure: (Throwable) -> Unit) :
-    Application.ActivityLifecycleCallbacks {
+internal class ScanDialog(
+    private val restart: (Activity) -> Unit,
+    /** The way to the settings page; null while there is none. */
+    private val settings: () -> ((Activity) -> Unit)?,
+    private val onFailure: (Throwable) -> Unit,
+) : Application.ActivityLifecycleCallbacks {
     private val notice = ScanNotice<Activity>({ !it.isFinishing && !it.isDestroyed }, ::show)
 
     /** Main thread. */
@@ -35,6 +39,9 @@ internal class ScanDialog(private val restart: (Activity) -> Unit, private val o
                 .setNegativeButton(Strings.get(R.string.scan_later), null)
         } else {
             builder.setMessage(result).setPositiveButton(Strings.get(R.string.scan_ok), null)
+        }
+        settings()?.let { open ->
+            builder.setNeutralButton(Strings.get(R.string.scan_settings)) { _, _ -> contained { if (!activity.isFinishing) open(activity) } }
         }
         builder.show()
     }

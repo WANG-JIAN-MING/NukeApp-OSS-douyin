@@ -67,7 +67,7 @@ class MainActivity : Activity() {
         }
         stopListening = Activation.listen { backend.emit("status.changed") }
         val pictures = PicturePicker(files)
-        page = SettingsPage(this, backend, assets, { config.current.theme.night }, BuildConfig.DEBUG, "standalone", window, pictures, ::finish)
+        page = SettingsPage(this, backend, assets, { config.current.theme.night }, BuildConfig.DEBUG, "standalone", window, pictures, restart = null, ::finish)
             .also { setContentView(it.view) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // Replaces onBackPressed, which the system no longer calls for apps that target API 36 or later.
