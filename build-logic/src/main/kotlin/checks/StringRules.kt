@@ -7,6 +7,7 @@ object StringRules {
     private const val DEFAULT = "values"
     private val KEY = Regex("^[a-z][a-z0-9_]*$")
     private val PLACEHOLDER = Regex("""%(\d+\$)?[-#+ 0,(<]*\d*(?:\.\d+)?[a-zA-Z%]""")
+    private val QUOTE = Regex("""(?<!\\)["']""")
     private val FOREIGN = Regex("""<(?:string|plurals|string-array)[\s>/]""")
 
     fun placeholders(text: String): Placeholders {
@@ -39,6 +40,7 @@ object StringRules {
             values.otherElements.forEach { violations += "$dir: <${it.substringBefore(':')}> '${it.substringAfter(':')}' is not allowed; use <string> only" }
             for (entry in values.strings) {
                 if (!KEY.matches(entry.key)) violations += "$dir: key '${entry.key}' must match ${KEY.pattern}"
+                if (QUOTE.containsMatchIn(entry.text)) violations += "$dir: '${entry.key}' has a quote without a backslash, which Android leaves out"
                 val formatted = defaults[entry.key]?.formatted ?: entry.formatted
                 if (formatted) {
                     placeholders(entry.text).unpositioned.forEach {

@@ -37,6 +37,11 @@ class StringRulesTest {
     @Test fun unpositionedPlaceholderFails() =
         assertTrue(StringRules.checkLocales(mapOf("values" to dir(s("count", "共 %d 条")))).single().contains("%d"))
 
+    @Test fun quotesNeedABackslash() {
+        assertEquals(emptyList<String>(), StringRules.checkLocales(mapOf("values" to dir(s("a", "it\\'s \\\"x\\\"")))))
+        for (text in listOf("it's", "say \"x")) assertTrue(StringRules.checkLocales(mapOf("values" to dir(s("a", text)))).single().contains("quote"))
+    }
+
     @Test fun formattedFalseSkipsPlaceholderRules() = assertEquals(emptyList<String>(), StringRules.checkLocales(
         mapOf("values" to dir(s("p", "100%", formatted = false)), "values-b+zh+Hant" to dir(s("p", "100%")))))
 
