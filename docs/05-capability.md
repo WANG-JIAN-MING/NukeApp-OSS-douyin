@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 能力 | 对抖音的一个操作，请求/响应式 | `account.get`、`message.send`、`conversation.mark_read` | 功能、MCP、配置界面、其它能力 |
 | 事件 | 抖音推给模块的通知 | `message.received`、`message.sent` | 功能订阅；MCP 轮询 |
-| 管理端点 | 管理模块自身，形式与能力完全相同，位于 `module.*` 命名空间 | `module.features.set`、`module.query.rescan` | 配置界面；MCP 需管理员作用域 |
+| 管理端点 | 管理模块自身，形式与能力完全相同，位于 `module.*` 命名空间 | `module.features.set`、`module.queries.rescan` | 配置界面；MCP 需管理员作用域 |
 
 能力层分三个模块：
 

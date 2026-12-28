@@ -22,7 +22,7 @@ The project is `NukeApp-OSS`, an Xposed and Zygisk module for Douyin (`com.ss.an
 ## 3 Technology and size
 
 - The module is Kotlin, the settings page React in a WebView, native code Rust. C++ is limited to the shim in `native/zygisk/shim` that LSPlant's interface needs. Build and check tools are Python or Gradle tasks in `build-logic`.
-- The APK carries three runtime dependencies: the Kotlin standard library, DexKit and Silk-Codec-Android. Compose, AndroidX, coroutines, serialization libraries, KavaRef and the like stay out (docs/13 section 2). A new runtime dependency needs the user's agreement, an entry in that table and the size report before and after.
+- The APK carries four runtime dependencies: the Kotlin standard library, DexKit, Silk-Codec-Android and, for the module's own app only, the libxposed service. Compose, AndroidX, coroutines, serialization libraries, KavaRef and the like stay out (docs/13 section 2). A new runtime dependency needs the user's agreement, an entry in that table and the size report before and after.
 - `size-budget.json` limits every part of the APK. Raise a limit only in the commit that needs it, and say why.
 - Versions are pinned in `gradle/libs.versions.toml`, `native/*/rust-toolchain.toml`, `native/third_party.lock.json` and `ui/web/package-lock.json`.
 
@@ -32,7 +32,7 @@ The project is `NukeApp-OSS`, an Xposed and Zygisk module for Douyin (`com.ss.an
 - Use `HostClass`, `HostMethod` and `HostField` when the class name is known and a DexKit query when it is not. Every query says what it is anchored on. A query that finds nothing or too much locks what depends on it; never take the first match.
 - Features, capabilities and queries register by annotation; KSP generates the catalog. Never edit generated files or keep a hand-written list.
 - A feature declares every query, capability and event it uses in `@Requires` or `@Optional`, picks the narrowest Hook verb, and does not start threads or keep an Activity or View beyond its scope.
-- Framework APIs appear only in `:core:loader`. Douyin's classes are never imported and there are no stubs of them: take classes, methods and fields from queries, and use `Members` only for objects whose class is not known before (docs/12).
+- Framework APIs appear only in `:core:loader`; the libxposed service, by which the module's own app reads its state, only in `:app`. Douyin's classes are never imported and there are no stubs of them: take classes, methods and fields from queries, and use `Members` only for objects whose class is not known before (docs/12).
 - Visible text lives in `:i18n` in three languages: English in `values/`, Simplified Chinese in `values-zh/`, Traditional Chinese in `values-b+zh+Hant/`. Write all three together; `checkStrings` fails otherwise.
 - Icons of the settings page come from Phosphor; do not draw your own. Reuse `ui/web/src/nukeui`.
 
@@ -49,7 +49,7 @@ The project is `NukeApp-OSS`, an Xposed and Zygisk module for Douyin (`com.ss.an
 ## 6 Rust
 
 - Every `unsafe` needs an adjacent `// SAFETY:` comment. No panic may cross the FFI boundary.
-- `:app:testNative` runs the tests of both crates and Clippy with `-D warnings`; `:app:buildNative` checks exports, dependencies and alignment.
+- `:app:testNative` runs the tests of all crates and Clippy with `-D warnings`; `:app:buildNative` checks exports, dependencies and alignment.
 
 ## 7 Comments
 

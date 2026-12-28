@@ -42,4 +42,4 @@ curl -s http://127.0.0.1:<端口>/mcp -H "Authorization: Bearer <密钥>" -H "Co
 
 ## D. 原始请求（可选）
 
-`protocol_im_send` 需要 `destructive` 作用域，并在「能力」页单独启用。没有想发的请求就跳过。
+`protocol_im_send` 需要 `destructive` 作用域，并在 MCP 页单独允许。没有想发的请求就跳过。

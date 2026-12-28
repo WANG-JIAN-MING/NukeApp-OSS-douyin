@@ -21,7 +21,7 @@
 | [13 构建与体积](13-build-and-size.md) | 工具链、依赖白名单、体积措施与预算、检查任务、测试分层 |
 | [14 概念与写法](14-concepts.md) | 各层概念与代码写法速览；适合先读 |
 
-真机测试清单：[第一阶段](testing-phase1.md)、[第二阶段](testing-phase2.md)、[第三阶段](testing-phase3.md)。设计与计划在 `superpowers/` 目录。
+真机测试清单：[第一阶段](testing-phase1.md)、[第二阶段](testing-phase2.md)、[第三阶段](testing-phase3.md)、[第四阶段](testing-phase4.md)。设计与计划在 `superpowers/` 目录。
 
 ## 术语
 
