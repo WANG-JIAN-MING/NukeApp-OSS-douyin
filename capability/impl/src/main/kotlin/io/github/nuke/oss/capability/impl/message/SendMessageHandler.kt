@@ -12,6 +12,9 @@ import io.github.nuke.oss.capability.spec.message.SendMessage
 import io.github.nuke.oss.capability.spi.Handler
 import io.github.nuke.oss.capability.spi.HandlerContext
 import io.github.nuke.oss.capability.spi.Reply
+import io.github.nuke.oss.host.im.Address
+import io.github.nuke.oss.host.im.ContentSender
+import io.github.nuke.oss.host.im.Receipt
 import io.github.nuke.oss.host.service.HostServices
 import io.github.nuke.oss.query.QueryResults
 import io.github.nuke.oss.query.defs.ContactQueries
@@ -34,8 +37,11 @@ import io.github.nuke.oss.runtime.annotation.Requires
         UploadQueries.PlainPicture::class, UploadQueries.GetUploader::class, UploadQueries.UploadImage::class, UploadQueries.UploadErrorCode::class,
     ],
 )
-internal class SendMessageHandler(private val host: HostServices, queries: QueryResults) : Handler<SendMessage.Request, SendMessage.Response> {
-    private val sender = ChatSender(queries)
+internal class SendMessageHandler(private val host: HostServices, private val queries: QueryResults) : Handler<SendMessage.Request, SendMessage.Response> {
+    private val sender = ContentSender(
+        queries.method(MessageQueries.NewSender), queries.method(MessageQueries.SetContent), queries.method(MessageQueries.SetUser),
+        queries.method(MessageQueries.Send), queries.field(MessageQueries.SenderTask), queries.field(MessageQueries.TaskConversation),
+    )
     private val uploader = PictureUploader(queries)
     private val contacts = ContactReader(queries)
     private var pictures: () -> OutgoingPictures = { OutgoingPictures(host.folder("outgoing")) }
@@ -51,7 +57,7 @@ internal class SendMessageHandler(private val host: HostServices, queries: Query
         // An id may be made up, or come from a message that wants to mislead whoever read it.
         if (!(isKnown(address, account) ?: return reply.notReady())) return reply.err(ErrorCode.NOT_FOUND, "The user has no such friend or group")
         when (val content = request.content) {
-            is Element.Text -> send(ctx, account, address, sender.text(content.text), reply)
+            is Element.Text -> send(ctx, account, address, text(content.text), reply)
             is Element.Image -> {
                 if (!uploader.isAvailable) return reply.err(ErrorCode.UNAVAILABLE, "This version of Douyin has no known way to send a picture")
                 val picture = try {
@@ -71,6 +77,9 @@ internal class SendMessageHandler(private val host: HostServices, queries: Query
             is Element.Other -> reply.err(ErrorCode.INVALID_ARGUMENT, "Such content can only be received")
         }
     }
+
+    private fun text(text: String): Any =
+        checkNotNull(queries.method(MessageQueries.NewText).apply { isAccessible = true }.invoke(null, text)) { "Douyin made no text" }
 
     private fun address(peer: Peer, account: String): Address? = when (peer.type) {
         PeerType.FRIEND -> Conversations.friendOf(peer.id, account)?.let(Address::User)

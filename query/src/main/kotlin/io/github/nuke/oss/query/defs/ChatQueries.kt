@@ -105,6 +105,9 @@ object ChatQueries {
         }
     })
 
+    /** A method of the class that asks the server for red packets, by the request that it refuses. */
+    object RedPacketApi : MethodQuery(version = 1, { matcher { usingStrings("RedPacketApi request params invalid, request=") } })
+
     object MessageExtras : HostMethod(MessageQueries.MESSAGE, "java.util.Map getExt()")
     object MessageIsOwn : HostMethod(MessageQueries.MESSAGE, "boolean isSelf()")
 

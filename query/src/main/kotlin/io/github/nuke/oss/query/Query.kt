@@ -3,6 +3,7 @@ package io.github.nuke.oss.query
 import org.luckypray.dexkit.query.FindClass
 import org.luckypray.dexkit.query.FindField
 import org.luckypray.dexkit.query.FindMethod
+import org.luckypray.dexkit.result.MethodData
 
 /**
  * One thing to locate in the host (docs/06 section 2). Declared as an object inside a @QueryGroup object; [version]
@@ -24,7 +25,10 @@ abstract class ClassQuery(version: Int, val find: FindClass.(QueryContext) -> Un
 sealed class SingleMethodQuery(version: Int) : Query(version)
 
 /** Found by DexKit. Only for what [HostMethod] cannot find: an unknown class, or a method known by what its code does. */
-abstract class MethodQuery(version: Int, val find: FindMethod.(QueryContext) -> Unit) : SingleMethodQuery(version)
+abstract class MethodQuery(version: Int, val find: FindMethod.(QueryContext) -> Unit) : SingleMethodQuery(version) {
+    /** Whether a method that [find] matches is meant; for what no matcher can say, such as that something is not there. */
+    internal open fun accepts(method: MethodData): Boolean = true
+}
 
 /** Exactly one field, found by DexKit or by reflection. */
 sealed class SingleFieldQuery(version: Int) : Query(version)

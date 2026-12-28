@@ -54,7 +54,6 @@ class CommentsTest {
         val old = method("openOld")
         val new = method("openNew")
         val scope = FakeScope(mapOf(CommentQueries.OpenKeyboardOld to listOf(old), CommentQueries.OpenKeyboardNew to listOf(new)))
-        // There are no strings here.
         with(NoAutoKeyboard) { scope.install() }
         var opened = 0
         scope.call(old, "", 1L) { opened++ }
@@ -244,8 +243,8 @@ class CommentsTest {
         val spoken = Spoken(Voice(File("a"), 1, ""))
         scope.call(send, spoken, 1, receiver = sender) { passed++ }
         assertEquals(listOf(2, 0), listOf(passed, sender.sent.size))
-        // There is no Activity to ask on, so that it goes out as it is. The strings are not here either.
-        assertThrows(IllegalStateException::class.java) { scope.runPosted() }
+        scope.runPosted()
+        assertEquals("nobody can be asked", listOf<Any>(spoken), sender.sent)
     }
 
     private fun answer(vararg comments: String) = """{"status_code":0,"comments":[${comments.joinToString()}]}"""

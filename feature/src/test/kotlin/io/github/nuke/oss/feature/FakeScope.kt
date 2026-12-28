@@ -2,6 +2,7 @@ package io.github.nuke.oss.feature
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.res.Resources
 import io.github.nuke.oss.capability.Capability
 import io.github.nuke.oss.capability.Event
 import io.github.nuke.oss.capability.client.Call
@@ -16,6 +17,7 @@ import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.FeatureUi
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.Pending
+import io.github.nuke.oss.i18n.Strings
 import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.query.Query
 import io.github.nuke.oss.query.QueryResults
@@ -38,8 +40,19 @@ import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.nio.file.Files
 
+/** Every string is its id. */
+@Suppress("DEPRECATION") // The only constructor.
+private object FakeResources : Resources(null, null, null) {
+    override fun getString(id: Int): String = "#$id"
+    override fun getString(id: Int, vararg formatArgs: Any?): String = "#$id ${formatArgs.joinToString()}"
+}
+
 /** Runs a feature's Hooks through the real dispatcher; [results] has what each of its queries found, a list for a [MethodsQuery]. */
 class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : FeatureScope {
+    init {
+        Strings.install(FakeResources)
+    }
+
     class PendingCall(val capability: Capability<*, *>, val request: Any, val callback: (CapResult<Any>) -> Unit)
 
     val values = HashMap<Option<*>, Any>()

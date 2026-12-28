@@ -21,8 +21,9 @@ internal class ObjectSearch(private val type: Class<*>, private val depth: Int =
         return follow(holder, path)
     }
 
+    /** Null when the way was another one: a field may hold objects of several classes. */
     private fun follow(holder: Any, path: List<Field>): Any? =
-        path.fold(holder as Any?) { current, field -> current?.let(field::get) }?.takeIf(type::isInstance)
+        path.fold(holder as Any?) { current, field -> current?.takeIf(field.declaringClass::isInstance)?.let(field::get) }?.takeIf(type::isInstance)
 
     private fun search(holder: Any): List<Field>? {
         var level = listOf(holder to emptyList<Field>())

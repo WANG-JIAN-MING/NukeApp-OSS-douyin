@@ -10,6 +10,7 @@ import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.query.Query
 import java.lang.reflect.Executable
 import java.lang.reflect.Field
+import java.lang.reflect.Method
 
 /** Turns cached descriptors into reflection objects of the host's [loader]. Classes are not initialized. */
 class Resolver(private val loader: ClassLoader) {
@@ -45,7 +46,7 @@ class Resolver(private val loader: ClassLoader) {
             ?: throw NoSuchFieldException("${d.owner}.${d.name}:${d.type}")
     }
 
-    /** What fits [query]: of a named method the nearest declaration, else what the class itself declares. */
+    /** What fits [query]: of a named method the nearest declaration, else what the class itself declares. A bridge leads to another method that fits. */
     fun candidates(query: HostMethod): List<Executable> = reflecting {
         val owner = type(query.className)
         val pattern = query.pattern
@@ -53,7 +54,7 @@ class Resolver(private val loader: ClassLoader) {
             pattern.isConstructor -> owner.declaredConstructors.filter(pattern::matches)
             pattern.name == null -> owner.declaredMethods.filter(pattern::matches)
             else -> hierarchy(owner).firstNotNullOfOrNull { c -> c.declaredMethods.filter(pattern::matches).ifEmpty { null } }.orEmpty()
-        }
+        }.let { found -> found.filterNot { it is Method && it.isBridge }.ifEmpty { found } }
     }
 
     /** The same for fields. */

@@ -1,5 +1,6 @@
 package io.github.nuke.oss.query.defs
 
+import io.github.nuke.oss.host.im.ImModels
 import io.github.nuke.oss.query.ClassQuery
 import io.github.nuke.oss.query.FieldQuery
 import io.github.nuke.oss.query.HostMethod
@@ -11,9 +12,9 @@ import java.lang.reflect.Modifier
 /** Sending and receiving chat messages the way Douyin's own chat does. */
 @QueryGroup("messages")
 object MessageQueries {
-    const val MESSAGE = "com.bytedance.im.core.model.Message"
-    const val CONVERSATION = "com.bytedance.im.core.model.Conversation"
-    const val ERROR = "com.bytedance.im.core.model.IMError"
+    const val MESSAGE = ImModels.MESSAGE
+    const val CONVERSATION = ImModels.CONVERSATION
+    private const val ERROR = ImModels.ERROR
     private const val CONTENT = "com.bytedance.ies.im.core.api.model.PlatformBaseContent"
     private const val TEXT = "com.ss.android.ugc.aweme.im.sdk.chat.model.TextContent"
     private const val SEND_LOG = "MessageSender_sendMessage"

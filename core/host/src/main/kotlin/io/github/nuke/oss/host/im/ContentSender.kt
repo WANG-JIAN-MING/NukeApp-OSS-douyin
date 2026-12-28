@@ -1,41 +1,51 @@
-package io.github.nuke.oss.capability.impl.message
+package io.github.nuke.oss.host.im
 
 import io.github.nuke.oss.host.reflect.HostProxy
 import io.github.nuke.oss.host.reflect.Members
-import io.github.nuke.oss.query.QueryResults
-import io.github.nuke.oss.query.defs.MessageQueries
+import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Classes of the IM SDK, whose names are not obfuscated. */
+object ImModels {
+    const val MESSAGE = "com.bytedance.im.core.model.Message"
+    const val CONVERSATION = "com.bytedance.im.core.model.Conversation"
+    const val ERROR = "com.bytedance.im.core.model.IMError"
+}
+
 /** Who gets a message, as Douyin's sender wants to know it. */
-internal sealed interface Address {
+sealed interface Address {
     class User(val uid: String) : Address
     class Conversation(val id: String) : Address
 }
 
-internal sealed interface Receipt {
+sealed interface Receipt {
     /** The server has the message. [codes] are its remarks. */
     class Sent(val msgId: String?, val codes: List<String>) : Receipt
     class Failed(val code: Int?, val message: String) : Receipt
 }
 
 /** Sends the way Douyin's chat screen does: makes a sender, gives it the content and the receiver, and listens. */
-internal class ChatSender(private val queries: QueryResults) {
-    fun text(text: String): Any = checkNotNull(call(queries.method(MessageQueries.NewText), null, text)) { "Douyin made no text" }
-
+class ContentSender(
+    private val newSender: Method,
+    private val setContent: Method,
+    private val setUser: Method,
+    private val send: Method,
+    private val senderTask: Field,
+    private val taskConversation: Field,
+) {
     /** [callback] is called at most once, on any thread. Nothing is ever sent again. */
     fun send(address: Address, content: Any, callback: (Receipt) -> Unit) {
-        val sender = checkNotNull(call(queries.method(MessageQueries.NewSender), null, null)) { "Douyin made no sender" }
-        call(queries.method(MessageQueries.SetContent), sender, content)
+        val sender = checkNotNull(call(newSender, null, null)) { "Douyin made no sender" }
+        call(setContent, sender, content)
         when (address) {
-            is Address.User -> call(queries.method(MessageQueries.SetUser), sender, address.uid)
+            is Address.User -> call(setUser, sender, address.uid)
             is Address.Conversation -> {
-                val task = checkNotNull(queries.field(MessageQueries.SenderTask).apply { isAccessible = true }.get(sender)) { "The sender has no task" }
-                queries.field(MessageQueries.TaskConversation).apply { isAccessible = true }.set(task, address.id)
+                val task = checkNotNull(senderTask.apply { isAccessible = true }.get(sender)) { "The sender has no task" }
+                taskConversation.apply { isAccessible = true }.set(task, address.id)
             }
         }
-        val send = queries.method(MessageQueries.Send)
         val answered = AtomicBoolean()
         val listener = HostProxy.create(send.parameterTypes.single()) { method, arguments ->
             receipt(method, arguments)?.let { if (answered.compareAndSet(false, true)) callback(it) }
@@ -72,9 +82,9 @@ internal class ChatSender(private val queries: QueryResults) {
     }
 
     private companion object {
-        val SENT = listOf(MessageQueries.CONVERSATION, MessageQueries.MESSAGE)
-        val FAILED = SENT + MessageQueries.ERROR
-        val BATCH = listOf(MessageQueries.CONVERSATION, "java.util.List", "java.util.Map")
+        val SENT = listOf(ImModels.CONVERSATION, ImModels.MESSAGE)
+        val FAILED = SENT + ImModels.ERROR
+        val BATCH = listOf(ImModels.CONVERSATION, "java.util.List", "java.util.Map")
         val CODES = listOf("s:send_response_extra_code", "s:send_response_check_code")
     }
 }

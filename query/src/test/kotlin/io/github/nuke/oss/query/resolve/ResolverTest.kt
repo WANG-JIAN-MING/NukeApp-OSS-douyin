@@ -92,6 +92,15 @@ class ResolverTest {
         misses(name, "int over(...)")
     }
 
+    @Test fun aBridgeIsNoSecondMatch() {
+        val name = Ordered::class.java.name
+        assertEquals(2, Ordered::class.java.declaredMethods.count { it.name == "compareTo" })
+        assertEquals(listOf(Ordered::class.java), (find(name, "int compareTo(*)") as Method).parameterTypes.toList())
+        assertEquals("unless nothing else fits", true, (find(name, "int compareTo(Object)") as Method).isBridge)
+    }
+
+    private class Ordered : Comparable<Ordered> { override fun compareTo(other: Ordered) = 0 }
+
     @Test fun hostFieldsAndClasses() {
         fun field(declaration: String) = resolver.resolve(object : HostField("java.util.ArrayList", declaration) {}, emptyList()).single() as Field
         assertEquals("size", field("private int size").name)
