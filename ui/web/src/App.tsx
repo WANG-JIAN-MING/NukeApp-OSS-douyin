@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import type { Bridge } from "./bridge/client";
 import { AppContext, useApp } from "./context";
 import { translator } from "./i18n/i18n";
-import { installPress, LayerContext, Page, Pages } from "./nukeui";
+import { accentVars, installPress, LayerContext, Page, Pages, Wallpaper } from "./nukeui";
 import { About } from "./pages/About";
 import { Category } from "./pages/Category";
 import { Diagnostics } from "./pages/Diagnostics";
@@ -74,8 +74,24 @@ function App({ store }: { store: Store }) {
     const field = document.activeElement;
     if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.scrollIntoView({ block: "nearest" });
   }, [state.theme, state.insets]);
+  const { settings, background } = state;
+  const accent = settings?.accent ?? null;
+  useEffect(() => {
+    const vars = accentVars(accent, state.theme);
+    const { style } = document.documentElement;
+    for (const [name, value] of Object.entries(vars)) style.setProperty(name, value);
+    return () => Object.keys(vars).forEach((name) => style.removeProperty(name));
+  }, [accent, state.theme]);
+  const cards = background !== null && settings ? { blur: settings.cardBlur, opacity: settings.cardOpacity } : null;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!cards) return void delete root.dataset.wallpaper;
+    root.dataset.wallpaper = cards.blur ? "blur" : "plain";
+    root.style.setProperty("--card-opacity", String(cards.opacity / 100));
+  }, [cards?.blur, cards?.opacity, cards === null]);
   return (
     <AppContext value={context}><LayerContext value={store.pushLayer}>
+      {background !== null && settings && <Wallpaper src={background} blur={settings.backgroundBlur} dim={settings.backgroundDim / 100} />}
       {state.phase === "ready" && <Boundary><Shell /></Boundary>}
       {/* Without ui.init there are no strings, so only the technical text can be shown; back still closes the page. */}
       {state.phase === "failed" && <Failed error={state.error} />}

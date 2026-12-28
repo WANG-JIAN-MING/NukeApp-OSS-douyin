@@ -6,7 +6,7 @@
   --text: 26 26 26; --text-2: 117 117 117;
   --accent: 236 72 153; --accent-text: 190 24 93; --accent-solid: 178 52 114;
   --danger: 180 35 24; --success: 21 128 61; --warning: 180 83 9;
-  --field: rgb(0 0 0 / .05); --button: rgb(0 0 0 / .06); --selected: rgb(var(--accent) / .12); --off: .24; --track: .18;
+  --field: rgb(0 0 0 / .05); --button: rgb(0 0 0 / .06); --selected: rgb(var(--accent) / .12); --off: .24; --track: .18; --card: rgb(var(--surface));
   color-scheme: light;
 
   /* Compose's springs, whose shape depends on the damping only: 0.5 (medium bouncy) and 0.75 (low bouncy). The time to
@@ -58,6 +58,20 @@ pre.nk-code { white-space: pre-wrap; }
   58% { transform: scale(.995, .9981); } 74% { transform: scale(1, .9977); }
 }
 .nk-page { display: flex; flex-direction: column; background: rgb(var(--background)); }
+
+/* A picture behind everything, with cards that let it through. A blurred picture is larger than its place, or else its edges
+   would be bright. On dark ground the same numbers mean a little more, as in NukeVisualTonePolicy. */
+.nk-wallpaper { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: rgb(var(--background)); }
+.nk-wallpaper > img { position: absolute; top: calc(var(--blur) * -2); left: calc(var(--blur) * -2); width: calc(100% + var(--blur) * 4); height: calc(100% + var(--blur) * 4); object-fit: cover; filter: blur(var(--blur)); }
+.nk-wallpaper::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgb(var(--background)); opacity: var(--dim); }
+:root[data-theme="dark"] .nk-wallpaper::after { opacity: calc(var(--dim) * 1.25); }
+:root[data-wallpaper] { --card: rgb(var(--surface) / var(--card-opacity)); }
+:root[data-wallpaper][data-theme="dark"] { --card: rgb(var(--surface) / calc(var(--card-opacity) * .88 + .12)); }
+:root[data-wallpaper] .nk-page { background: none; }
+/* What is under a text may have any colour. */
+:root[data-wallpaper] .nk-group > h2, :root[data-wallpaper] .nk-choice { color: rgb(var(--accent-text)); }
+:root[data-wallpaper] .nk-line { background: rgb(var(--text-2) / .24); }
+:root[data-wallpaper="blur"] .nk-card, :root[data-wallpaper="blur"] .nk-profile { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .nk-bar { position: relative; flex: none; display: flex; align-items: center; height: calc(56px + var(--inset-top, 0px)); padding: var(--inset-top, 0px) 8px 0; }
 .nk-bar > span { flex: 1; }
 .nk-bar h1 { font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: .5px; transform: translateY(2px); transition: transform .16s var(--standard); }
@@ -71,7 +85,7 @@ pre.nk-code { white-space: pre-wrap; }
 
 /* Card and group */
 .nk-group > h2 { padding: 0 0 8px 16px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: rgb(var(--accent)); animation: nk-fade .18s var(--decelerate), nk-rise .18s var(--standard); }
-.nk-card { overflow: hidden; border-radius: 21.6px; background: rgb(var(--surface)); animation: nk-fade .18s var(--decelerate), nk-grow .22s var(--standard); }
+.nk-card { overflow: hidden; border-radius: 21.6px; background: var(--card); animation: nk-fade .18s var(--decelerate), nk-grow .22s var(--standard); }
 @keyframes nk-fade { from { opacity: 0; } }
 @keyframes nk-grow { from { transform: scale(.96); } }
 @keyframes nk-rise { from { transform: translateY(4px); } }
@@ -82,7 +96,7 @@ pre.nk-code { white-space: pre-wrap; }
 /* Row */
 .nk-row { display: flex; align-items: center; width: 100%; padding: 12px 14px; }
 .nk-row > * + * { margin-left: 8px; }
-.nk-row > .nk-lead + .nk-text { margin-left: 12px; }
+.nk-row > .nk-lead + .nk-text, .nk-row > .nk-swatch + .nk-text { margin-left: 12px; }
 .nk-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .nk-text > * { display: block; }
 .nk-title { font-size: 15px; line-height: 20px; font-weight: 600; }
@@ -105,7 +119,7 @@ pre.nk-code { white-space: pre-wrap; }
 :root[data-theme="dark"] .nk-status > i { color: rgb(var(--background)); }
 .nk-status b { font-size: 20px; line-height: 26px; }
 .nk-status .nk-text > span { margin-top: 4px; font-size: 13px; line-height: 18px; color: rgb(var(--text-2)); }
-.nk-profile { display: flex; align-items: center; height: 78px; padding: 11px 14px; border-radius: 21.6px; background: rgb(var(--surface)); box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+.nk-profile { display: flex; align-items: center; height: 78px; padding: 11px 14px; border-radius: 21.6px; background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
 .nk-profile > i { position: relative; flex: none; display: grid; place-items: center; width: 46px; height: 46px; margin-right: 11px; border-radius: 50%; overflow: hidden; color: rgb(var(--accent)); background: rgb(var(--accent) / .14); }
 .nk-profile img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .nk-profile .nk-text > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -154,6 +168,30 @@ pre.nk-code { white-space: pre-wrap; }
 .nk-field ::placeholder { font-weight: 400; color: rgb(var(--text-2)); opacity: .68; transition: color .16s, opacity .16s; }
 .nk-field :focus::placeholder { color: rgb(var(--accent)); opacity: .52; }
 .nk-clear { flex: none; margin: -9px -12px -9px 0; padding: 12px; color: rgb(var(--text-2)); }
+
+/* Slider: the way behind the thumb is filled, up to its middle. */
+.nk-slider { --at: 0; --fill: calc(10px + (100% - 20px) * var(--at)); -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; background: none; touch-action: pan-y; }
+.nk-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, rgb(var(--accent)) var(--fill), rgb(var(--text-2) / var(--track)) 0); }
+.nk-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: #f4f4f7; box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 3px rgb(0 0 0 / .26); transition: transform .31s var(--bounce); }
+.nk-slider:active::-webkit-slider-thumb { transform: scale(.88); }
+.nk-slider.hue::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: linear-gradient(90deg, red, #ff0, lime, cyan, blue, #f0f, red); }
+.nk-slider.hue::-webkit-slider-thumb { margin-top: -3px; }
+.nk-slide { padding: 10px 14px 6px; }
+.nk-slide > span { display: flex; justify-content: space-between; }
+.nk-slide > span > :last-child { font-size: 12px; font-weight: 500; color: rgb(var(--text-2)); }
+
+/* Colours */
+.nk-part > h3 { padding-bottom: 8px; font-size: 13px; line-height: 18px; font-weight: 600; }
+.nk-part > * + .nk-slider { margin-top: 6px; }
+.nk-part > .nk-hint { margin-top: 6px; }
+.nk-swatches { display: flex; flex-wrap: wrap; margin: 0 -8px -8px 0; }
+.nk-swatches > * { margin: 0 8px 8px 0; }
+.nk-swatch { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; font-weight: 700; color: rgb(var(--text-2)); background: var(--button); box-shadow: inset 0 0 0 1px rgb(var(--text-2) / .22); }
+.nk-swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 2px rgb(var(--text)); }
+.nk-color { display: flex; align-items: center; }
+.nk-color > .nk-field { flex: 1; min-width: 0; margin-right: 10px; }
+.nk-square { position: relative; height: 180px; border-radius: 14.85px; background-image: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent); touch-action: none; }
+.nk-square > i { position: absolute; width: 20px; height: 20px; margin: -10px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / .4), inset 0 0 0 1px rgb(0 0 0 / .2); pointer-events: none; }
 
 /* Segmented control */
 .nk-segments { position: relative; display: flex; height: 44px; padding: 4px; border-radius: 22px; background: var(--field); }

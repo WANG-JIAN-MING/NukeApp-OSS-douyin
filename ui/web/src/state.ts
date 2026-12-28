@@ -15,6 +15,8 @@ export interface AppState {
   features: Feature[] | null;
   diagnostics: Diagnostics | null;
   settings: Settings | null;
+  /** The picture behind the page, as a data URL. */
+  background: string | null;
   queries: Queries | null;
   capabilities: Capability[] | null;
   /** Loaded when its page opens. */
@@ -49,7 +51,7 @@ function coalesced(action: () => Promise<void>): () => void {
 export class Store {
   private state: AppState = {
     phase: "loading", error: "", mode: "host", info: { version: "", buildId: "", buildType: "" }, strings: {}, theme: "light",
-    insets: {}, features: null, diagnostics: null, settings: null, queries: null, capabilities: null, mcp: null, account: null, notice: null,
+    insets: {}, features: null, diagnostics: null, settings: null, background: null, queries: null, capabilities: null, mcp: null, account: null, notice: null,
   };
   private readonly subscribers = new Set<() => void>();
   private readonly queues = new Map<string, { tail: Promise<void>; waiting: number }>();
@@ -145,7 +147,10 @@ export class Store {
   }
 
   private async loadSettings() {
-    this.set({ settings: await endpoint(this.bridge, "module.settings.get", {}) });
+    const settings = await endpoint(this.bridge, "module.settings.get", {});
+    this.set({ settings });
+    if (!settings.hasBackground) this.set({ background: null });
+    else if (this.state.background === null) this.set({ background: (await endpoint(this.bridge, "module.background.get", {})).data });
   }
 
   setEnabled(id: string, enabled: boolean) {
@@ -189,6 +194,28 @@ export class Store {
 
   setSettings(change: Partial<Settings>): Promise<void> {
     return this.attempt(async () => this.set({ settings: await endpoint(this.bridge, "module.settings.set", change) }));
+  }
+
+  /** Shows `change` until the next answer; for what is being dragged. */
+  preview(change: Partial<Settings>) {
+    if (this.state.settings) this.set({ settings: { ...this.state.settings, ...change } });
+  }
+
+  /** Null takes the picture away. */
+  setBackground(background: string | null): Promise<void> {
+    return this.attempt(async () => {
+      await endpoint(this.bridge, "module.background.set", { data: background });
+      this.set({ background });
+      this.preview({ hasBackground: background !== null });
+    });
+  }
+
+  /** Asks for a picture for the background; one side of the screen has at most `side` pixels. */
+  chooseBackground(side: number): Promise<void> {
+    return this.attempt(async () => {
+      const picture = await this.pickPicture(side);
+      if (picture !== null) await this.setBackground(picture);
+    });
   }
 
   setLanguage = (language: Language) => this.setSettings({ language });

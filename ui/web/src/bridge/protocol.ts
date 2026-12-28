@@ -106,8 +106,27 @@ export interface FailureRecord {
 }
 
 export interface Diagnostics { failures: FailureRecord[]; safeMode: boolean; safeModeNextStart: boolean }
-/** With `haptics`, a click vibrates. */
-export interface Settings { language: Language; developerMode: boolean; haptics: boolean }
+/** Of the page itself (UiSettings.kt). */
+export interface Settings {
+  language: Language;
+  developerMode: boolean;
+  /** A click vibrates. */
+  haptics: boolean;
+  theme: "system" | Theme;
+  /** #RRGGBB; null is the default. */
+  accent: string | null;
+  recentAccents: string[];
+  /** Pixels. */
+  backgroundBlur: number;
+  /** This and the next in percent. */
+  backgroundDim: number;
+  cardOpacity: number;
+  cardBlur: boolean;
+  /** The questions for new users were answered. */
+  welcomed: boolean;
+  /** Whether there is a picture behind the page; it has endpoints of its own. */
+  readonly hasBackground: boolean;
+}
 
 /** Who is logged in, or nulls. The avatar is a data URL. */
 export interface Account { uid: string | null; nick: string | null; avatar: string | null }
@@ -151,6 +170,9 @@ export interface Endpoints {
   "module.options.set": [{ id: string; key: string; value: Json }, Feature];
   "module.settings.get": [Empty, Settings];
   "module.settings.set": [Partial<Settings>, Settings];
+  /** A data URL. */
+  "module.background.get": [Empty, { data: string | null }];
+  "module.background.set": [{ data: string | null }, Empty];
   "module.config.export": [Empty, { text: string }];
   "module.config.import": [{ text: string }, Empty];
   "module.diagnostics.get": [Empty, Diagnostics];

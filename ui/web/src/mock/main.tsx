@@ -4,7 +4,8 @@ import { BridgeFailure, type Bridge } from "../bridge/client";
 import type { Diagnostics, Endpoints, Feature, FeatureOption, Json, LockReason, McpState, Queries, Settings } from "../bridge/protocol";
 
 // A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, and
-// open=<text>|<text>…, which clicks the topmost button with each text in turn.
+// open=<text>|<text>…, which clicks the topmost button with each text in turn; accent=rrggbb, and picture with blur, dim, card
+// and cardblur for the look.
 const query = new URLSearchParams(location.search);
 const listeners = new Map<string, (params: unknown) => void>();
 const notify = (method: string, params: unknown = {}) => setTimeout(() => listeners.get(method)?.(params));
@@ -41,7 +42,10 @@ let features: Feature[] = query.has("empty") ? [] : [
   ...["playback", "quality", "video", "gestures", "danmaku", "ads", "comments", "chat_extras", "profile", "wellbeing", "system", "other"].map((category): Feature => ({ ...base, id: `${category}.sample`, category, status: "DISABLED", enabled: false })),
   { ...base, id: "privacy.hide_typing", category: "privacy", status: "PENDING", enabled: true },
 ];
-let settings: Settings = { language: (query.get("lang") ?? "system") as Settings["language"], developerMode: false, haptics: false };
+let settings: Settings = { language: (query.get("lang") ?? "system") as Settings["language"], developerMode: false, haptics: false,
+  theme: (query.get("theme") ?? "light") as Settings["theme"], accent: query.get("accent") && `#${query.get("accent")}`, recentAccents: ["#123456", "#FEDCBA"],
+  backgroundBlur: Number(query.get("blur") ?? 0), backgroundDim: Number(query.get("dim") ?? 0), cardOpacity: Number(query.get("card") ?? 100), cardBlur: query.has("cardblur"),
+  welcomed: true, hasBackground: query.has("picture") };
 let diagnostics: Diagnostics = { safeMode: false, safeModeNextStart: false, failures: query.has("empty") ? [] : [{
   ownerType: "FEATURE", ownerId: "feed.auto_like", phase: "BEFORE_CALLBACK", errorClass: "java.lang.NoSuchMethodError", message: "x",
   stackTrace: `java.lang.NoSuchMethodError: ${"com.example.VeryLongClassName".repeat(6)}\n${"\tat a.b.C.d(C.kt:1)\n".repeat(30)}`,
@@ -66,6 +70,8 @@ const change = (id: string, f: (x: Feature) => Feature) => {
 };
 
 const face = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 46 46"><rect width="46" height="46" fill="#7c8cff"/><circle cx="23" cy="18" r="8" fill="#fff"/><circle cx="23" cy="44" r="15" fill="#fff"/></svg>`;
+const hills = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 160"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#ff9a76"/><stop offset=".5" stop-color="#ffe3b0"/><stop offset="1" stop-color="#5aa9e6"/></linearGradient></defs><rect width="90" height="160" fill="url(#a)"/><circle cx="62" cy="38" r="12" fill="#fff"/><path d="M0 110 25 70 48 105 66 82 90 115V160H0Z" fill="#2d5f5d"/><path d="M0 130 30 108 60 132 90 118V160H0Z" fill="#17383a"/></svg>`;
+const picture = `data:image/svg+xml,${encodeURIComponent(hills)}`;
 const avatar = `data:image/svg+xml,${encodeURIComponent(face)}`;
 
 const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints[E][1] } = {
@@ -87,9 +93,12 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
   "module.settings.get": () => settings,
   "module.settings.set": (s) => {
     settings = { ...settings, ...s };
+    if (s.theme) notify("ui.themeChanged", { theme: s.theme === "dark" ? "dark" : "light" });
     notify("i18n.changed");
     return settings;
   },
+  "module.background.get": () => ({ data: picture }),
+  "module.background.set": ({ data }) => { settings = { ...settings, hasBackground: data !== null }; return {}; },
   "module.config.export": () => ({ text: JSON.stringify({ version: 1, features }, null, 2) }),
   "module.config.import": () => { throw new BridgeFailure("INVALID_ARGUMENT", "config is not JSON"); },
   "module.diagnostics.get": () => diagnostics,
@@ -148,7 +157,7 @@ const bridge = {
           zygiskRecord: "pre_ok\nclassloader_ok\nnatives_registered\nartifacts_written\nbootstrap_returned" },
       };
     }
-    if (method === "ui.pickPicture") notify("ui.picturePicked", { data: avatar });
+    if (method === "ui.pickPicture") notify("ui.picturePicked", { data: picture });
     return method === "cap.call" ? endpoints[params.id](params.input) : null;
   },
   tell: (method: string, params: unknown) => console.info(method, JSON.stringify(params)),

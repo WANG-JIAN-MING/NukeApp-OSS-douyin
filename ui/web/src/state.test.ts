@@ -74,6 +74,64 @@ test("an account that cannot be read is no error", async () => {
   expect(store.get()).toMatchObject({ account: null, notice: null });
 });
 
+test("the picture behind the page is loaded once, and goes when it is gone", async () => {
+  const load = async (hasBackground: boolean) => {
+    listeners["config.changed"]!({});
+    await settle();
+    take("module.features.list").resolve({ features: [feature()] });
+    take("module.settings.get").resolve({ language: "system", hasBackground });
+    await settle();
+  };
+  await ready();
+  expect(calls).toHaveLength(0);
+  await load(true);
+  take("module.background.get").resolve({ data: "data:a" });
+  await settle();
+  expect(store.get().background).toBe("data:a");
+  await load(true);
+  expect(calls).toHaveLength(0);
+  await load(false);
+  expect(store.get().background).toBeNull();
+});
+
+test("a picture is set, kept when another one fails, and taken away", async () => {
+  await ready();
+  const set = async (data: string | null, answer: (call: (typeof calls)[0]) => void) => {
+    void store.setBackground(data);
+    const call = take("module.background.set");
+    expect(call.input).toEqual({ data });
+    answer(call);
+    await settle();
+  };
+  await set("data:a", (c) => c.resolve({}));
+  expect(store.get()).toMatchObject({ background: "data:a", settings: { hasBackground: true } });
+  await set("data:b", (c) => c.reject(new BridgeFailure("INVALID_ARGUMENT", "too large")));
+  expect(store.get()).toMatchObject({ background: "data:a", notice: { kind: "error" } });
+  await set(null, (c) => c.resolve({}));
+  expect(store.get()).toMatchObject({ background: null, settings: { hasBackground: false } });
+});
+
+test("choosing no picture changes nothing", async () => {
+  await ready();
+  void store.chooseBackground(100);
+  await settle();
+  listeners["ui.picturePicked"]!({});
+  await settle();
+  expect(calls).toHaveLength(0);
+  void store.chooseBackground(100);
+  await settle();
+  listeners["ui.picturePicked"]!({ data: "data:a" });
+  await settle();
+  expect(take("module.background.set").input).toEqual({ data: "data:a" });
+});
+
+test("what is dragged shows at once and is not stored", async () => {
+  await ready();
+  store.preview({ cardOpacity: 50 });
+  expect(store.get().settings).toMatchObject({ language: "system", cardOpacity: 50 });
+  expect(calls).toHaveLength(0);
+});
+
 test("a click vibrates only if the user wants it", async () => {
   store.vibrate(false);
   await ready();
