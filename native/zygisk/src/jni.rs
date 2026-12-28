@@ -63,7 +63,10 @@ unsafe fn run(env: Env, payload: Payload, process: &str, data_dir: &str, step: &
     unsafe {
         let class_loader = checked(env, call!(env, FindClass, c"java/lang/ClassLoader".as_ptr()), "ClassLoader")?;
         let load_class = method(env, class_loader, c"loadClass", c"(Ljava/lang/String;)Ljava/lang/Class;")?;
-        let loader = memory_loader(env, class_loader, dex)?;
+        // First, since the class loader finds the native libraries inside of the APK there.
+        let artifacts = artifacts::install(data_dir, &files).map_err(|error| format!("artifacts: {error}"))?;
+        step("artifacts_written");
+        let loader = memory_loader(env, class_loader, dex, &artifacts)?;
         // Kept to the end of the process, as this library is.
         checked(env, call!(env, NewGlobalRef, loader), "NewGlobalRef")?;
         step("classloader_ok");
@@ -88,8 +91,6 @@ unsafe fn run(env: Env, payload: Payload, process: &str, data_dir: &str, step: &
         }
         step("natives_registered");
 
-        let artifacts = artifacts::install(data_dir, &files).map_err(|error| format!("artifacts: {error}"))?;
-        step("artifacts_written");
         let Some(start) = Start::begin(&artifacts, process) else {
             step("skipped:crashed starts");
             return Ok(());
@@ -119,8 +120,9 @@ unsafe fn run(env: Env, payload: Payload, process: &str, data_dir: &str, step: &
     }
 }
 
-/// `new InMemoryDexClassLoader(ByteBuffer[], ClassLoader.getSystemClassLoader())`.
-unsafe fn memory_loader(env: Env, class_loader: jclass, dex: Vec<Vec<u8>>) -> Result<jobject, String> {
+/// `new InMemoryDexClassLoader(ByteBuffer[], <libraries of the APK>, ClassLoader.getSystemClassLoader())`. Before Android 10
+/// there is only the constructor without the second argument, so System.loadLibrary finds nothing there.
+unsafe fn memory_loader(env: Env, class_loader: jclass, dex: Vec<Vec<u8>>, artifacts: &str) -> Result<jobject, String> {
     // SAFETY: as for the caller. The buffers' memory is never freed.
     unsafe {
         let get_system = call!(
@@ -140,9 +142,17 @@ unsafe fn memory_loader(env: Env, class_loader: jclass, dex: Vec<Vec<u8>>) -> Re
         }
         let memory_loader = call!(env, FindClass, c"dalvik/system/InMemoryDexClassLoader".as_ptr());
         checked(env, memory_loader, "InMemoryDexClassLoader")?;
-        let constructor = method(env, memory_loader, c"<init>", c"([Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V")?;
-        let arguments = [jvalue { l: buffers }, jvalue { l: parent }];
-        checked(env, call!(env, NewObjectA, memory_loader, constructor, arguments.as_ptr()), "loading the DEX files")
+        let signature = c"([Ljava/nio/ByteBuffer;Ljava/lang/String;Ljava/lang/ClassLoader;)V";
+        let object = if let Ok(constructor) = method(env, memory_loader, c"<init>", signature) {
+            let libraries = new_string(env, &format!("{artifacts}/module.apk!/lib/arm64-v8a"))?;
+            let arguments = [jvalue { l: buffers }, jvalue { l: libraries }, jvalue { l: parent }];
+            call!(env, NewObjectA, memory_loader, constructor, arguments.as_ptr())
+        } else {
+            let constructor = method(env, memory_loader, c"<init>", c"([Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V")?;
+            let arguments = [jvalue { l: buffers }, jvalue { l: parent }];
+            call!(env, NewObjectA, memory_loader, constructor, arguments.as_ptr())
+        };
+        checked(env, object, "loading the DEX files")
     }
 }
 

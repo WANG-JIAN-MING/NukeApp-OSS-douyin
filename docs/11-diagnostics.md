@@ -86,9 +86,9 @@ Zygisk 模式下，模块可能在 Java 代码运行之前就失败，所以原�
 
 ```text
 pre_ok | pre_fail:<原因>
+artifacts_written
 classloader_ok
 natives_registered
-artifacts_written
 bootstrap_returned | bootstrap_failed:<原因> | skipped:crashed starts
 ```
 

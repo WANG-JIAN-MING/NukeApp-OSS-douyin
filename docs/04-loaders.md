@@ -196,9 +196,9 @@ LSPlant 与 DexBuilder 是 LGPL-3.0：发布时必须允许用户替换这两个
 
 **`postAppSpecialize`**（已降权）：
 
-1. 用 API 27 的 `InMemoryDexClassLoader(ByteBuffer[], parent)` 创建载荷 ClassLoader，父加载器为系统 ClassLoader。
-2. 对 `io.github.nuke.oss.backend.lsplant.JniLsplantDriver` 调用 `RegisterNatives`。库不是经 `System.load` 加载的，JNI 无法自动找到符号，必须手动注册。
-3. 把 `module.apk` 与原生库写入宿主 `code_cache/nuke-<摘要>/`（先写临时名再改名，删除旧摘要目录）。
+1. 把 `module.apk` 与原生库写入宿主 `code_cache/nuke-<摘要>/`（先写临时名再改名，删除旧摘要目录）。
+2. 创建载荷 ClassLoader，父加载器为系统 ClassLoader。Android 10 起用 `InMemoryDexClassLoader(ByteBuffer[], librarySearchPath, parent)`，库路径是 `<目录>/module.apk!/lib/arm64-v8a`，`System.loadLibrary` 因此能直接从 APK 里加载（库在 APK 中不压缩且按页对齐）。更早的系统只有不带库路径的构造函数：要用 `System.load("<目录>/module.apk!/lib/arm64-v8a/<库>")`，自己调用 `loadLibrary` 的第三方类（Silk）在那里不可用。
+3. 对 `io.github.nuke.oss.backend.lsplant.JniLsplantDriver` 调用 `RegisterNatives`。库不是经 `System.load` 加载的，JNI 无法自动找到符号，必须手动注册。
 4. 调用 `ZygiskEntry.bootstrap(processName, artifactDir)`，它返回 null 或失败原因，记录 `bootstrap_returned` 或 `bootstrap_failed:<原因>`。
 5. DEX 缓冲区、ClassLoader 与本库保持到进程结束，不提前释放。
 
@@ -219,7 +219,7 @@ io.github.nuke.oss.backend.lsplant.JniLsplantDriver
 
 - `:app:buildNative` 调用 `tools/build_native.py`：按 `native/third_party.lock.json` 拉取三方源码，cargo 编出静态库，再由 CMake 链接。不用 `cargo-ndk`：LSPlant 使用 C++ 模块，本来就需要 CMake。
 - 产物作为普通条目 `zygisk/arm64-v8a` 打入 APK，不放 `lib/`：它只由安装脚本解出，这样可以压缩，也不会被系统解压。不带 `.so` 扩展名是因为 AGP 会丢弃这样的资源。
-- `buildNative` 还编出 `libnuke_guard.so`，并为调试版与发布版各出一份 `libnuke_zygisk.so`（见第 9 节）。
+- `buildNative` 还编出 `libnuke_risk.so`（设备检测，见 docs/11 第 8 节）与 `libnuke_guard.so`，并为调试版与发布版各出一份 `libnuke_zygisk.so`（见第 9 节）。
 - Release profile：`opt-level = "z"`、`lto = "fat"`、`codegen-units = 1`、`panic = "abort"`、`strip = "symbols"`。
 - 只导出 `zygisk_module_entry`（版本脚本隐藏其它符号）；链接参数 `-z max-page-size=16384` 保证 16 KiB 页对齐；不依赖 `libc++_shared.so`；`-ffile-prefix-map` 去掉编译机器的路径。
 - `HostScope`（包名与排除的子进程）由构建脚本以环境变量传给 cargo，Rust 侧用 `env!` 编译进常量，不在 Rust 里另写一份。
